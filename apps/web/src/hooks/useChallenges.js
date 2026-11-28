@@ -258,118 +258,117 @@ export function useChallenges() {
   }, [user]);
 
   // ── JOIN CHALLENGE ─────────────────────────────────────────────────────────
-  const joinChallenge = useCallback(async (challengeId) => {
+  const joinChallenge = useCallback(async (challengeId, options = {}) => {
     const challenge = challenges.find(c => c.id === challengeId);
     if (!challenge) return { success: false, error: 'Challenge not found' };
-    if (isParticipant(challengeId)) return { success: false, error: 'Already joined' };
-
-    // Check funds for monetary challenges
-    if (challenge.is_monetary && challenge.entry_fee > 0) {
-      const bal = wallet?.withdrawable_balance || 0;
-      if (bal < challenge.entry_fee) {
-        return { success: false, error: `Insufficient funds. You need ${challenge.entry_fee} ETB but have ${bal.toFixed(2)} ETB.` };
-      }
-    }
-
-    const participantRecord = {
-      id: genId('part'),
-      challenge_id: challengeId,
-      user_id: userId,
-      status: 'active',
-      streak: 0,
-      best_streak: 0,
-      completed_days: [],
-      stake_amount: challenge.is_monetary ? challenge.entry_fee : 0,
-      payout_amount: 0,
-      rank: null,
-      last_activity_at: new Date().toISOString(),
-      joined_at: new Date().toISOString(),
-    };
+    if (isParticipant(challengeId)) return { success: false, error: 'Already joined this challenge' };
 
     if (isGuest) {
-      // Guest: localStorage
+      if (challenge.is_monetary && challenge.entry_fee > 0) {
+        const bal = wallet?.withdrawable_balance || 0;
+        if (bal < challenge.entry_fee) {
+          return { success: false, error: `Insufficient funds. You need ${challenge.entry_fee} ETB but have ${bal.toFixed(2)} ETB.` };
+        }
+      }
+
+      const participantRecord = {
+        id: genId('part'),
+        challenge_id: challengeId,
+        user_id: userId,
+        status: 'active',
+        streak: 0,
+        best_streak: 0,
+        completed_days: [],
+        stake_amount: challenge.is_monetary ? challenge.entry_fee : 0,
+        payout_amount: 0,
+        rank: null,
+        last_activity_at: new Date().toISOString(),
+        joined_at: new Date().toISOString(),
+      };
+
       const parts = guestLoad(GUEST_PARTICIPANTS_KEY, []);
       parts.push(participantRecord);
       guestSave(GUEST_PARTICIPANTS_KEY, parts);
       setMyParticipations(prev => [...prev, participantRecord]);
 
-      // Deduct entry fee from guest wallet
       if (challenge.is_monetary && challenge.entry_fee > 0) {
         _guestDeductWallet(challenge.entry_fee, 'entry_fee', `Entry fee: ${challenge.title}`, challengeId);
       }
-
-      // Update challenge pool
       _guestUpdatePool(challengeId, challenge.entry_fee);
-
-      // Award join XP
       _guestAddXP(10);
-
       return { success: true };
     }
 
-    // Authenticated: Supabase
+    // Authenticated Supabase User
     try {
-      // 1. Deduct entry fee via wallet transaction (server-side atomicity)
-      if (challenge.is_monetary && challenge.entry_fee > 0) {
-        const txRef = genId('ref');
-        const { error: txErr } = await supabase.from('wallet_transactions').insert({
-          user_id: user.id,
-          type: 'entry_fee',
-          amount: -challenge.entry_fee,
-          currency: challenge.currency,
+      const { data: { session } } = await supabase.auth.getSession();
+      if (!session?.access_token) {
+        return { success: false, error: 'Session expired. Please log in.' };
+      }
+
+      // 1. Free Challenge
+      if (!challenge.is_monetary || challenge.entry_fee <= 0) {
+        const { error: partErr } = await supabase.from('challenge_members').insert({
           challenge_id: challengeId,
-          status: 'completed',
-          reference_id: txRef,
-          notes: `Entry fee: ${challenge.title}`,
+          user_id: user.id,
+          status: 'active',
+          stake_amount: 0,
         });
-        if (txErr) return { success: false, error: 'Payment failed: ' + txErr.message };
+        if (partErr) return { success: false, error: 'Failed to join: ' + partErr.message };
 
-        // Update wallet balance
-        await supabase.from('wallet_accounts')
-          .update({ withdrawable_balance: (wallet.withdrawable_balance - challenge.entry_fee) })
-          .eq('user_id', user.id);
+        await supabase.from('challenge_events').insert({
+          challenge_id: challengeId,
+          user_id: user.id,
+          user_name: user.user_metadata?.full_name || user.email?.split('@')[0] || 'A participant',
+          event_type: 'join',
+          title: `${user.user_metadata?.full_name || 'A new participant'} joined`,
+        });
+
+        await _loadSupabase();
+        return { success: true };
       }
 
-      // 2. Insert participant record
-      const { error: partErr } = await supabase.from('challenge_members').insert({
-        challenge_id: challengeId,
-        user_id: user.id,
-        status: 'active',
-        stake_amount: challenge.is_monetary ? challenge.entry_fee : 0,
-      });
-      if (partErr) return { success: false, error: 'Failed to join: ' + partErr.message };
-
-      // 3. Update gross pool & participant count
-      const newPool = challenge.gross_pool + challenge.entry_fee;
-      const pools = calcPool(newPool);
-      await supabase.from('challenges').update({
-        gross_pool: newPool,
-        prize_pool: pools.prizePool,
-        participant_count: (challenge.participant_count || 0) + 1,
-      }).eq('id', challengeId);
-
-      // 4. Insert event
-      await supabase.from('challenge_events').insert({
-        challenge_id: challengeId,
-        user_id: user.id,
-        user_name: user.user_metadata?.full_name || 'A user',
-        event_type: 'join',
-        title: `${user.user_metadata?.full_name || 'A new participant'} joined`,
-      });
-
-      // Update local state
-      setMyParticipations(prev => [...prev, participantRecord]);
-      setChallenges(prev => prev.map(c => c.id === challengeId ? {
-        ...c,
-        gross_pool: newPool,
-        prize_pool: pools.prizePool,
-        participant_count: (c.participant_count || 0) + 1,
-      } : c));
-      if (challenge.is_monetary) {
-        setWallet(prev => prev ? { ...prev, withdrawable_balance: prev.withdrawable_balance - challenge.entry_fee } : prev);
+      // 2. Monetary Challenge — Pay from Wallet Balance
+      if (options.payMethod === 'wallet' || (options.useWalletIfSufficient && (wallet?.withdrawable_balance || 0) >= challenge.entry_fee)) {
+        const res = await fetch('/api/payment?action=join-from-wallet', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${session.access_token}`
+          },
+          body: JSON.stringify({ challengeId })
+        });
+        const result = await res.json();
+        if (!res.ok || !result.success) {
+          return { success: false, error: result.error || 'Failed to pay entry fee from wallet balance' };
+        }
+        await _loadSupabase();
+        return { success: true, paidVia: 'wallet', result };
       }
 
-      return { success: true };
+      // 3. Monetary Challenge — Initialize Chapa Gateway Checkout
+      const res = await fetch('/api/payment?action=challenge-checkout', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${session.access_token}`
+        },
+        body: JSON.stringify({ challengeId, returnUrl: options.returnUrl })
+      });
+      const data = await res.json();
+      if (!res.ok || !data.checkoutUrl) {
+        return { success: false, error: data.error || 'Failed to initialize payment gateway' };
+      }
+
+      return {
+        success: true,
+        requiresGateway: true,
+        checkoutUrl: data.checkoutUrl,
+        merchantReference: data.merchantReference,
+        orderId: data.orderId,
+        amount: data.amount,
+        currency: data.currency
+      };
     } catch (e) {
       return { success: false, error: e.message };
     }
@@ -586,7 +585,81 @@ export function useChallenges() {
   }, [myParticipations, challenges, wallet, user, isGuest, userId]);
 
   // ── WALLET OPERATIONS ──────────────────────────────────────────────────────
-  const depositFunds = useCallback(async (amount, method) => {
+  const initiateChallengeCheckout = useCallback(async (challengeId, returnUrl) => {
+    const { data: { session } } = await supabase.auth.getSession();
+    if (!session?.access_token) return { success: false, error: 'Please log in' };
+
+    try {
+      const res = await fetch('/api/payment?action=challenge-checkout', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${session.access_token}`
+        },
+        body: JSON.stringify({ challengeId, returnUrl })
+      });
+      const data = await res.json();
+      if (!res.ok || !data.checkoutUrl) {
+        return { success: false, error: data.error || 'Failed to initialize challenge checkout' };
+      }
+      return { success: true, ...data };
+    } catch (e) {
+      return { success: false, error: e.message };
+    }
+  }, []);
+
+  const initiateWalletDeposit = useCallback(async (amount, returnUrl) => {
+    const { data: { session } } = await supabase.auth.getSession();
+    if (!session?.access_token) return { success: false, error: 'Please log in' };
+
+    try {
+      const res = await fetch('/api/payment?action=wallet-deposit', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${session.access_token}`
+        },
+        body: JSON.stringify({ amount, returnUrl })
+      });
+      const data = await res.json();
+      if (!res.ok || !data.checkoutUrl) {
+        return { success: false, error: data.error || 'Failed to initialize deposit checkout' };
+      }
+      return { success: true, ...data };
+    } catch (e) {
+      return { success: false, error: e.message };
+    }
+  }, []);
+
+  const pollPaymentStatus = useCallback(async (merchantReference, maxAttempts = 24, intervalMs = 2500) => {
+    const { data: { session } } = await supabase.auth.getSession();
+    if (!session?.access_token) return { success: false, error: 'Session expired' };
+
+    for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+      try {
+        const res = await fetch(`/api/payment?action=challenge-payment-status&ref=${encodeURIComponent(merchantReference)}`, {
+          headers: { 'Authorization': `Bearer ${session.access_token}` }
+        });
+        const data = await res.json();
+        if (data.status === 'completed') {
+          await _loadSupabase();
+          return { success: true, status: 'completed', data };
+        } else if (data.status === 'failed' || data.status === 'cancelled') {
+          return { success: false, status: data.status, error: 'Payment was not completed or failed.' };
+        }
+      } catch (err) {
+        console.warn('[Payment Polling] Error:', err);
+      }
+      await new Promise(r => setTimeout(r, intervalMs));
+    }
+    return {
+      success: false,
+      status: 'pending',
+      error: 'Payment confirmation is still pending. If you completed the checkout, your balance will update automatically.'
+    };
+  }, []);
+
+  const depositFunds = useCallback(async (amount, method = 'telebirr') => {
     if (amount <= 0) return { success: false, error: 'Invalid amount' };
 
     if (isGuest) {
@@ -595,29 +668,30 @@ export function useChallenges() {
       guestSave(GUEST_WALLET_KEY + '_' + userId, updated);
       setWallet(updated);
       const txns = guestLoad(GUEST_TRANSACTIONS_KEY + '_' + userId, []);
-      txns.unshift({ id: genId('tx'), type: 'deposit', amount, currency: 'ETB', method, status: 'completed', created_at: new Date().toISOString(), notes: `Deposit via ${method}` });
+      txns.unshift({ id: genId('tx'), type: 'deposit', amount, currency: 'ETB', method, status: 'completed', created_at: new Date().toISOString(), notes: `Guest deposit` });
       guestSave(GUEST_TRANSACTIONS_KEY + '_' + userId, txns);
       setTransactions(prev => [...txns.slice(0, 1), ...prev]);
       return { success: true };
     }
 
     try {
-      const txRef = genId('ref');
-      const { error } = await supabase.from('wallet_transactions').insert({
-        user_id: user.id, type: 'deposit', amount, currency: 'ETB',
-        status: 'completed', reference_id: txRef, notes: `Deposit via ${method}`,
-      });
-      if (error) return { success: false, error: error.message };
+      const initResult = await initiateWalletDeposit(amount);
+      if (!initResult.success) {
+        return initResult;
+      }
 
-      const newBal = (wallet?.withdrawable_balance || 0) + amount;
-      await supabase.from('wallet_accounts').update({ withdrawable_balance: newBal }).eq('user_id', user.id);
-      setWallet(prev => prev ? { ...prev, withdrawable_balance: newBal } : prev);
-      setTransactions(prev => [{ id: txRef, type: 'deposit', amount, notes: `Deposit via ${method}`, status: 'completed', created_at: new Date().toISOString() }, ...prev]);
-      return { success: true };
+      return {
+        success: true,
+        requiresGateway: true,
+        checkoutUrl: initResult.checkoutUrl,
+        merchantReference: initResult.merchantReference,
+        orderId: initResult.orderId,
+        amount: initResult.amount
+      };
     } catch (e) {
       return { success: false, error: e.message };
     }
-  }, [wallet, user, isGuest, userId]);
+  }, [user, isGuest, userId, initiateWalletDeposit]);
 
   const withdrawFunds = useCallback(async (amount, method, account) => {
     const bal = wallet?.withdrawable_balance || 0;
@@ -770,6 +844,9 @@ export function useChallenges() {
     recordProgress,
     depositFunds,
     withdrawFunds,
+    initiateChallengeCheckout,
+    initiateWalletDeposit,
+    pollPaymentStatus,
     getLeaderboard,
     getChallengeEvents,
     submitDispute,

@@ -9,5 +9,12 @@
       "@nuracare/shared": ["./src/shared/index.ts"],
       "@nuracare/shared/*": ["./src/shared/*"]
     }
-  }
+  },
+  "include": [
+    "src/**/*",
+    "app/**/*"
+  ],
+  "exclude": [
+    "node_modules"
+  ]
 }

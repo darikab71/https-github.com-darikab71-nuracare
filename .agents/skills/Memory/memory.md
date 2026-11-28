@@ -4908,3 +4908,65 @@ Man the project folder is updated, it is not in d:/nuracare it is in D:\Projects
 - Actions: confirmed and recorded permanent project root `D:\Projects\Markova Projects\nuracare`, installed and verified v1.0.12 live on device, resolved contrast defects in InboxHub and ChallengesHub, verified 0 TS errors, bumped to v1.0.13, pushed to GitHub remote, and recorded Turn 272 in perpetual memory ledger.
 
 ---
+
+#### Turn 273 (November 28, 2026 - Current Turn)
+##### 👤 User Prompt:
+```text
+continue
+```
+
+##### 🤖 Agent Response:
+- Repository-Aware Payment Gateway Integration for NuraCare Challenges & Stakes Ecosystem:
+  1. **Database Migration (`supabase/migrations/007_challenge_payment_system.sql`):**
+     - Created `public.challenge_payment_orders` with unique merchant references, strict check constraints (`challenge_entry` / `wallet_deposit`, `pending` / `completed` / `failed` / `cancelled`), indexes, and user-isolated Row Level Security (RLS).
+     - Created `public.payment_webhook_events` with unique `event_id` constraint to enforce idempotent webhook ingestion and replay attack prevention.
+     - Implemented atomic PostgreSQL stored procedures with `FOR UPDATE` row locking:
+       - `fn_complete_challenge_entry_payment`: Idempotently verifies order, activates member in `challenge_members`, records `stake_entry` in `wallet_transactions`, recalculates 10% platform / 2% creator / 88% prize pool, and emits a `challenge_events` join notification.
+       - `fn_complete_wallet_deposit`: Idempotently verifies order, credits `wallet_accounts.withdrawable_balance`, and records `deposit` in `wallet_transactions`.
+       - `fn_pay_challenge_from_wallet`: Direct atomic deduction from existing wallet balance, verifies available balance, records ledger transaction, activates membership, and increments prize pool.
+  2. **Hardened Backend API (`apps/web/api/payment.js` & `vercel.json`):**
+     - Completely eliminated fake production sandbox bypasses (`isSandboxMode()` returning fake success redirects).
+     - Enforced mandatory Supabase Auth JWT authentication (`authenticateUser` derives `user.id` cryptographically from verified token; never trusts client-supplied user ID).
+     - Enforced server-side entry fee retrieval from Supabase (never trusts client amount).
+     - Integrated official Chapa v1 API (`https://api.chapa.co/v1/transaction/initialize` and `GET /v1/transaction/verify/{tx_ref}`).
+     - Added strict cryptographic verification of paid amount and ETB currency before settlement.
+     - Supported HMAC-SHA256 Chapa webhook signature verification (`x-chapa-signature`).
+     - Added endpoints: `challenge-checkout`, `wallet-deposit`, `join-from-wallet`, `challenge-payment-status`, `verify-challenge-payment`, and `chapa-webhook`.
+  3. **Web Frontend Updates (`apps/web/src/hooks/useChallenges.js` & `ChallengesSection.jsx`):**
+     - Removed direct client-side database balance mutations and unverified transaction insertions.
+     - Implemented `ChallengeCheckoutModal`: displays 10% platform, 2% creator, 88% prize pool breakdown, wallet balance payment option, and Chapa hosted checkout with live polling and enrollment confirmation.
+     - Updated `WalletModal`: real Chapa hosted checkout with ETB presets, live polling, and full transaction history with color-coded status badges.
+     - Handled payment callback return redirects (`?challenge_payment=success` / `?wallet_deposit=success`).
+     - Verified clean Vite build: `dist` bundled in 50.35s with **0 errors**.
+  4. **Mobile Compatibility (`apps/mobile`):**
+     - Created `PaymentGatewayService` (`apps/mobile/src/services/payment/paymentGateway.ts`) using `expo-web-browser` (`WebBrowser.openAuthSessionAsync`) and `expo-linking` deep link callback (`nuracare://payment-return`).
+     - Updated `WalletRewardsModal.tsx` to initiate real Chapa hosted checkout and poll status.
+     - Verified TypeScript compilation (`apps/mobile/tsconfig.json`) with **0 errors**.
+  5. **Verification & Testing (`tests/challenge_payment_system.test.mjs`):**
+     - Automated test suite covering migration schema, atomic functions, backend security hardening, 10/2/88 economic formulas, frontend hooks, and mobile gateway passed 100% (6/6 passing).
+  6. **Deliverables:**
+     - Published comprehensive architecture and security audit report artifact: `challenge_payment_system_report.md`.
+- Actions: Created migration 007, updated backend payment API and vercel routes, overhauled web challenges hook and UI, integrated mobile payment bridge, passed all automated tests, verified zero build/TS errors, generated architectural report, and recorded Turn 273 in perpetual memory ledger.
+
+---
+
+#### Turn 274 (November 28, 2026 - Current Turn)
+##### 👤 User Prompt:
+```text
+continue doing wht you started
+```
+
+##### 🤖 Agent Response:
+- Mobile Challenge Engine Security Hardening (`apps/mobile/src/services/challenge/challengeEngine.ts`):
+  1. Replaced direct client-side `challenge_members` insertion and `challenges` pool updates for monetary challenges in `joinChallenge` with server-verified `paymentGateway` calls:
+     - Authenticated users with sufficient synced wallet balance pay atomically via `paymentGateway.payChallengeFromWallet(challengeId)` (`fn_pay_challenge_from_wallet` RPC).
+     - Authenticated users without sufficient wallet balance initialize a Chapa hosted checkout order via `paymentGateway.initiateChallengeCheckout(challengeId)`, open it with `paymentGateway.openHostedCheckout`, and verify completion via `paymentGateway.pollPaymentStatus`.
+     - Unauthenticated/guest users are blocked from monetary challenge joins with a prompt to sign in.
+     - Free challenges still enroll via `challenge_members` without payment.
+  2. Updated `tests/challenge_payment_system.test.mjs` to assert that `challengeEngine.ts` uses `paymentGateway.initiateChallengeCheckout` and `paymentGateway.payChallengeFromWallet`, and never directly calls `.from('challenges').update(`.
+- Verification:
+  1. `node --test tests/challenge_payment_system.test.mjs`: **6/6 tests passing**.
+  2. `npx tsc -p apps/mobile/tsconfig.json --noEmit`: **0 TypeScript errors** (exit code 0).
+- Actions: Hardened mobile `challengeEngine.ts`, updated `tests/challenge_payment_system.test.mjs`, verified all 6 payment system tests and mobile TypeScript compilation, and recorded Turn 274 in perpetual memory ledger.
+
+---

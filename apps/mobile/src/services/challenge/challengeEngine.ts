@@ -1,5 +1,6 @@
 import { storage } from '../../storage/mmkv';
 import { supabase } from '../supabase/client';
+import { paymentGateway } from '../payment/paymentGateway';
 import { calculatePoolEconomics as sharedCalculatePoolEconomics } from '@nuracare/shared';
 import {
   CommunityChallenge,
@@ -209,16 +210,68 @@ export class ChallengeEngine {
   }
 
   /**
-   * Joins a user into a challenge (handles free or stake logic)
+   * Joins a user into a challenge (handles free or server-verified stake logic)
    */
-  async joinChallenge(challengeId: string, userId?: string, userName: string = 'You'): Promise<{ success: boolean; message: string }> {
+  async joinChallenge(challengeId: string, userId?: string, userName: string = 'You'): Promise<{ success: boolean; message: string; requiresGateway?: boolean }> {
     const list = await this.getChallenges();
     const target = list.find(c => c.id === challengeId);
     if (!target) return { success: false, message: 'Challenge not found.' };
 
     if (target.isJoined) return { success: true, message: 'You have already joined this challenge.' };
 
-    // Update monetary economics if staked
+    const isAuthenticated = Boolean(userId && !userId.startsWith('guest_') && userId !== 'user_me');
+
+    if (target.isMonetary && target.entryFee && target.entryFee > 0) {
+      if (!isAuthenticated) {
+        return {
+          success: false,
+          message: 'Please sign in with your NuraCare account to join monetary challenges via Chapa.'
+        };
+      }
+
+      // Check synced wallet balance first
+      const syncedWallet = (await paymentGateway.syncWallet(userId)) || this.getWallet(userId);
+      if (syncedWallet.withdrawableBalance >= target.entryFee) {
+        const walletRes = await paymentGateway.payChallengeFromWallet(challengeId);
+        if (!walletRes.success) {
+          return { success: false, message: walletRes.error || 'Wallet stake payment failed.' };
+        }
+      } else {
+        // Initialize Chapa hosted checkout on backend
+        const initRes = await paymentGateway.initiateChallengeCheckout(challengeId);
+        if (!initRes.success || !initRes.checkoutUrl) {
+          return { success: false, message: initRes.error || 'Failed to initialize Chapa checkout.' };
+        }
+
+        await paymentGateway.openHostedCheckout(initRes.checkoutUrl);
+        const pollRes = await paymentGateway.pollPaymentStatus(initRes.merchantReference || '');
+        if (!pollRes.success) {
+          return {
+            success: false,
+            requiresGateway: true,
+            message: pollRes.error || 'Payment verification pending or cancelled. Enrollment will activate once confirmed.'
+          };
+        }
+      }
+    } else if (isAuthenticated) {
+      // Free challenge: insert membership directly
+      try {
+        const { error } = await supabase.from('challenge_members').insert({
+          challenge_id: challengeId,
+          user_id: userId,
+          status: 'active',
+          current_day: 1,
+          stake_amount: 0
+        });
+        if (error) {
+          return { success: false, message: `Could not join challenge: ${error.message}` };
+        }
+      } catch (e: any) {
+        return { success: false, message: e?.message || 'Failed to sync challenge membership.' };
+      }
+    }
+
+    // Update local state after verified enrollment
     target.isJoined = true;
     target.participantsCount += 1;
     if (target.isMonetary && target.entryFee) {
@@ -228,25 +281,6 @@ export class ChallengeEngine {
     }
 
     storage.set(CHALLENGES_KEY, JSON.stringify(list));
-
-    // Sync to Supabase
-    if (userId && !userId.startsWith('guest_')) {
-      try {
-        await supabase.from('challenge_members').insert({
-          challenge_id: challengeId,
-          user_id: userId,
-          status: 'active',
-          current_day: 1,
-          stake_amount: target.entryFee || 0
-        });
-
-        await supabase.from('challenges').update({
-          participants_count: target.participantsCount,
-          gross_pool: target.grossPool,
-          prize_pool: target.prizePool
-        }).eq('id', challengeId);
-      } catch {}
-    }
 
     this.addEvent({
       id: `ev_${Date.now()}`,
@@ -260,8 +294,8 @@ export class ChallengeEngine {
 
     return {
       success: true,
-      message: target.isMonetary 
-        ? `Joined ${target.title}! Stake of ${target.entryFee} ${target.currency} committed to prize pool.`
+      message: target.isMonetary
+        ? `Joined ${target.title}! Verified stake of ${target.entryFee} ${target.currency} committed to prize pool.`
         : `Joined ${target.title}! Ready for Day 1.`
     };
   }

@@ -31,6 +31,7 @@ import {
 import { useTheme } from '../../context/ThemeContext';
 import { WalletAccount, WalletTransaction } from '../../types/communityTypes';
 import { challengeEngine } from '../../services/challenge/challengeEngine';
+import { paymentGateway } from '../../services/payment/paymentGateway';
 
 interface WalletRewardsModalProps {
   visible: boolean;
@@ -74,6 +75,7 @@ export default function WalletRewardsModal({
   const [withdrawPhone, setWithdrawPhone] = useState('0911234567');
 
   const [feedback, setFeedback] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
+  const [isDepositing, setIsDepositing] = useState(false);
 
   useEffect(() => {
     if (visible) {
@@ -134,44 +136,64 @@ export default function WalletRewardsModal({
     setSelectedTab('withdraw');
   };
 
-  const executeDeposit = () => {
+  const executeDeposit = async () => {
     const amt = parseFloat(depositAmount);
-    if (isNaN(amt) || amt <= 0) {
-      setFeedback({ type: 'error', message: 'Please enter a valid deposit amount greater than 0 ETB.' });
+    if (isNaN(amt) || amt < 10) {
+      setFeedback({ type: 'error', message: 'Please enter a valid deposit amount of at least 10 ETB.' });
       return;
     }
 
-    const currentWallet = wallet || challengeEngine.getWallet('user_me') || DEFAULT_WALLET;
-    const newBalance = currentWallet.withdrawableBalance + amt;
-    const updatedWallet: WalletAccount = {
-      ...currentWallet,
-      withdrawableBalance: newBalance,
-      updatedAt: new Date().toISOString(),
-    };
+    setIsDepositing(true);
+    setFeedback({ type: 'success', message: 'Connecting to Chapa hosted payment gateway...' });
 
-    const newTx: WalletTransaction = {
-      id: `tx_${Date.now()}`,
-      userId: currentWallet.userId || 'user_me',
-      type: 'deposit',
-      amount: amt,
-      currency: 'ETB',
-      status: 'completed',
-      referenceId: `ref_dep_${Date.now()}`,
-      notes: `Deposit via ${depositMethod} (${depositPhone || 'Direct'})`,
-      createdAt: new Date().toISOString(),
-    };
+    try {
+      const initRes = await paymentGateway.initiateWalletDeposit(amt);
+      if (!initRes.success || !initRes.checkoutUrl) {
+        setIsDepositing(false);
+        setFeedback({
+          type: 'error',
+          message: initRes.error || 'Failed to initialize payment gateway. Please ensure you are logged in.'
+        });
+        return;
+      }
 
-    setWallet(updatedWallet);
-    setTransactions((prev) => [newTx, ...prev]);
-    challengeEngine.saveWallet(updatedWallet);
-    if (onWalletUpdated) onWalletUpdated(updatedWallet);
+      // Open hosted checkout via Expo WebBrowser
+      await paymentGateway.openHostedCheckout(initRes.checkoutUrl);
 
-    setSelectedTab('balance');
-    setFeedback({
-      type: 'success',
-      message: `Successfully deposited ${amt.toFixed(2)} ETB via ${depositMethod}!`,
-    });
-    setTimeout(() => setFeedback(null), 4500);
+      // Poll verification from backend
+      setFeedback({
+        type: 'success',
+        message: 'Awaiting server verification from Chapa...'
+      });
+
+      const pollRes = await paymentGateway.pollPaymentStatus(initRes.merchantReference || '');
+      setIsDepositing(false);
+
+      if (pollRes.success) {
+        const synced = await paymentGateway.syncWallet();
+        if (synced) {
+          setWallet(synced);
+          if (onWalletUpdated) onWalletUpdated(synced);
+        }
+        setSelectedTab('balance');
+        setFeedback({
+          type: 'success',
+          message: `✅ Verified deposit of ${amt.toFixed(2)} ETB credited to your Challenge Wallet!`
+        });
+        setTimeout(() => setFeedback(null), 5000);
+      } else {
+        setFeedback({
+          type: 'error',
+          message: pollRes.error || 'Payment confirmation timed out. Your balance will update automatically.'
+        });
+      }
+    } catch (err: any) {
+      setIsDepositing(false);
+      setFeedback({
+        type: 'error',
+        message: err.message || 'Deposit could not be completed.'
+      });
+    }
   };
 
   const executeWithdrawal = () => {
@@ -509,13 +531,14 @@ export default function WalletRewardsModal({
               {/* Action Buttons */}
               <View style={styles.actionCardBtns}>
                 <TouchableOpacity
-                  style={[styles.sheetConfirmBtn, { backgroundColor: '#16a34a' }]}
+                  style={[styles.sheetConfirmBtn, { backgroundColor: isDepositing ? '#15803d' : '#16a34a', opacity: isDepositing ? 0.75 : 1 }]}
                   onPress={executeDeposit}
+                  disabled={isDepositing}
                   activeOpacity={0.85}
                 >
                   <ArrowDownLeft size={18} color="#ffffff" />
                   <Text style={styles.sheetConfirmBtnText}>
-                    Deposit {depositAmount ? `${parseFloat(depositAmount) || 0} ETB` : ''} via {depositMethod}
+                    {isDepositing ? 'Processing Gateway...' : `Deposit ${depositAmount ? `${parseFloat(depositAmount) || 0} ETB` : ''} via Chapa`}
                   </Text>
                 </TouchableOpacity>
 

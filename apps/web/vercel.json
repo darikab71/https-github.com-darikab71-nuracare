@@ -107,6 +107,30 @@
       "destination": "/api/payment"
     },
     {
+      "source": "/api/challenge-checkout",
+      "destination": "/api/payment?action=challenge-checkout"
+    },
+    {
+      "source": "/api/wallet-deposit",
+      "destination": "/api/payment?action=wallet-deposit"
+    },
+    {
+      "source": "/api/join-from-wallet",
+      "destination": "/api/payment?action=join-from-wallet"
+    },
+    {
+      "source": "/api/challenge-payment-status",
+      "destination": "/api/payment?action=challenge-payment-status"
+    },
+    {
+      "source": "/api/verify-challenge-payment",
+      "destination": "/api/payment?action=verify-challenge-payment"
+    },
+    {
+      "source": "/api/chapa-webhook",
+      "destination": "/api/payment?action=chapa-webhook"
+    },
+    {
       "source": "/api/chapa-checkout",
       "destination": "/api/payment?action=chapa-checkout"
     },

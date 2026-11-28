@@ -33,6 +33,7 @@ const CATEGORIES = [
 ];
 
 const PAY_METHODS = [
+  { id: 'chapa',    label: 'Chapa Hosted (Telebirr, CBE, Cards, Bank)', emoji: '💳' },
   { id: 'telebirr', label: 'Telebirr', emoji: '📱' },
   { id: 'cbe',      label: 'CBE Birr', emoji: '🏦' },
 ];
@@ -662,168 +663,458 @@ function ManualModal({ onClose, onCreate }) {
   );
 }
 
+// ─── CHALLENGE CHECKOUT MODAL ────────────────────────────────────────────────
+function ChallengeCheckoutModal({ ch, wallet, onClose, onJoinWallet, onJoinGateway, pollStatus }) {
+  const [step, setStep] = useState('review'); // 'review' | 'pending' | 'success' | 'error'
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState('');
+  const [pendingRef, setPendingRef] = useState('');
+  const [checkoutUrl, setCheckoutUrl] = useState('');
+
+  const bal = wallet?.withdrawable_balance || 0;
+  const hasEnoughBal = bal >= ch.entry_fee;
+
+  const platformFee = (ch.entry_fee * (ch.platform_fee_pct || 10)) / 100;
+  const creatorReward = (ch.entry_fee * (ch.creator_reward_pct || 2)) / 100;
+  const prizePoolShare = ch.entry_fee - platformFee - creatorReward;
+
+  async function handlePayFromWallet() {
+    setBusy(true);
+    setErr('');
+    const res = await onJoinWallet(ch.id);
+    setBusy(false);
+    if (res.success) {
+      setStep('success');
+      setTimeout(() => {
+        onClose(true);
+      }, 1500);
+    } else {
+      setErr(res.error || 'Wallet payment failed');
+    }
+  }
+
+  async function handlePayGateway() {
+    setBusy(true);
+    setErr('');
+    const res = await onJoinGateway(ch.id);
+    setBusy(false);
+    if (!res.success) {
+      setErr(res.error || 'Payment gateway initialization failed');
+      return;
+    }
+
+    if (res.checkoutUrl) {
+      setCheckoutUrl(res.checkoutUrl);
+      setPendingRef(res.merchantReference);
+      setStep('pending');
+      window.open(res.checkoutUrl, '_blank', 'noopener,noreferrer');
+
+      // Poll verification status
+      const pollRes = await pollStatus(res.merchantReference);
+      if (pollRes.success) {
+        setStep('success');
+        setTimeout(() => {
+          onClose(true);
+        }, 1800);
+      } else {
+        setErr(pollRes.error || 'Payment verification was not completed.');
+        setStep('error');
+      }
+    }
+  }
+
+  return (
+    <Modal onClose={() => onClose(false)} maxWidth={500}>
+      <ModalHead
+        title="Challenge Stake Checkout"
+        sub={`Join "${ch.title.substring(0, 36)}"`}
+        onClose={() => onClose(false)}
+      />
+      <div style={{ padding: '0 24px 24px' }}>
+        {err && (
+          <div style={{ background: '#fef2f2', border: '1px solid #fecaca', borderRadius: 10, padding: '10px 14px', color: '#dc2626', fontSize: 13, marginBottom: 14 }}>
+            {err}
+          </div>
+        )}
+
+        {step === 'review' && (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+            <div style={{ background: 'var(--bg)', borderRadius: 14, padding: 16, border: '1px solid var(--border)' }}>
+              <div style={{ fontSize: 12, color: 'var(--text-muted)', marginBottom: 4 }}>Entry Stake Required</div>
+              <div style={{ fontSize: 28, fontWeight: 900, color: 'var(--green)' }}>{ch.entry_fee} ETB</div>
+              <div style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 4 }}>
+                Duration: <strong>{ch.duration_days || 7} Days</strong> · Verification: <strong>{ch.verification_method || 'device'}</strong>
+              </div>
+            </div>
+
+            {/* Economic formula breakdown */}
+            <div style={{ background: 'rgba(22,163,74,.05)', border: '1px solid rgba(22,163,74,.2)', borderRadius: 12, padding: 14 }}>
+              <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--green)', marginBottom: 8 }}>Stake Allocation Breakdown</div>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 6, fontSize: 13 }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                  <span style={{ color: 'var(--text-muted)' }}>🏆 Finisher Prize Pool (88%)</span>
+                  <strong style={{ color: '#16a34a' }}>{prizePoolShare.toFixed(2)} ETB</strong>
+                </div>
+                <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                  <span style={{ color: 'var(--text-muted)' }}>⚙️ Platform Maintenance (10%)</span>
+                  <strong>{platformFee.toFixed(2)} ETB</strong>
+                </div>
+                <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                  <span style={{ color: 'var(--text-muted)' }}>⭐ Challenge Creator Cut (2%)</span>
+                  <strong>{creatorReward.toFixed(2)} ETB</strong>
+                </div>
+              </div>
+            </div>
+
+            {/* Available Wallet Balance */}
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '10px 14px', background: 'var(--bg)', borderRadius: 10, fontSize: 13 }}>
+              <span>Available Wallet Balance:</span>
+              <strong style={{ color: hasEnoughBal ? '#16a34a' : '#ca8a04' }}>{bal.toFixed(2)} ETB</strong>
+            </div>
+
+            {/* Payment Actions */}
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 10, marginTop: 4 }}>
+              {hasEnoughBal && (
+                <button
+                  onClick={handlePayFromWallet}
+                  disabled={busy}
+                  className="btn-primary"
+                  style={{ padding: '13px 16px', fontSize: 14, fontWeight: 800, background: '#16a34a' }}
+                >
+                  {busy ? 'Processing...' : `⚡ Pay from Wallet Balance (${ch.entry_fee} ETB)`}
+                </button>
+              )}
+
+              <button
+                onClick={handlePayGateway}
+                disabled={busy}
+                className="btn-primary"
+                style={{
+                  padding: '13px 16px',
+                  fontSize: 14,
+                  fontWeight: 800,
+                  background: hasEnoughBal ? 'var(--bg)' : 'var(--green)',
+                  color: hasEnoughBal ? 'var(--text)' : '#fff',
+                  border: hasEnoughBal ? '1.5px solid var(--border)' : 'none'
+                }}
+              >
+                {busy ? 'Initializing Gateway...' : `💳 Pay via Chapa (Telebirr / CBE / Card)`}
+              </button>
+            </div>
+          </div>
+        )}
+
+        {step === 'pending' && (
+          <div style={{ textAlign: 'center', padding: '24px 12px', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 14 }}>
+            <Icons.Loader size={36} color="var(--green)" style={{ animation: 'spin 1.2s linear infinite' }} />
+            <div style={{ fontSize: 18, fontWeight: 800 }}>Awaiting Payment Confirmation</div>
+            <div style={{ fontSize: 13, color: 'var(--text-muted)', maxWidth: 360, lineHeight: 1.5 }}>
+              Please complete payment in the opened Chapa checkout window. We are verifying the transaction server-side in real-time.
+            </div>
+            <div style={{ background: 'var(--bg)', padding: '6px 14px', borderRadius: 20, fontSize: 12, fontFamily: 'monospace' }}>
+              Ref: {pendingRef}
+            </div>
+            {checkoutUrl && (
+              <a
+                href={checkoutUrl}
+                target="_blank"
+                rel="noreferrer"
+                style={{ fontSize: 13, color: 'var(--green)', fontWeight: 600, textDecoration: 'underline', marginTop: 4 }}
+              >
+                Re-open Chapa Checkout Tab ↗
+              </a>
+            )}
+          </div>
+        )}
+
+        {step === 'success' && (
+          <div style={{ textAlign: 'center', padding: '28px 12px', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 12 }}>
+            <div style={{ width: 56, height: 56, borderRadius: 28, background: 'rgba(22,163,74,.15)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+              <Icons.CheckCircle size={36} color="#16a34a" />
+            </div>
+            <div style={{ fontSize: 20, fontWeight: 900, color: '#16a34a' }}>Enrollment Confirmed!</div>
+            <div style={{ fontSize: 14, color: 'var(--text-muted)' }}>
+              Your stake is secured in escrow. Good luck with the challenge!
+            </div>
+          </div>
+        )}
+
+        {step === 'error' && (
+          <div style={{ textAlign: 'center', padding: '24px 12px', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 14 }}>
+            <div style={{ width: 52, height: 52, borderRadius: 26, background: '#fee2e2', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+              <Icons.AlertCircle size={32} color="#dc2626" />
+            </div>
+            <div style={{ fontSize: 18, fontWeight: 800, color: '#dc2626' }}>Payment Not Verified</div>
+            <div style={{ fontSize: 13, color: 'var(--text-muted)', maxWidth: 360 }}>
+              {err || 'The transaction could not be verified. If your funds were deducted, please contact support.'}
+            </div>
+            <div style={{ display: 'flex', gap: 10, width: '100%', marginTop: 8 }}>
+              <button
+                onClick={() => { setStep('review'); setErr(''); }}
+                className="btn-primary"
+                style={{ flex: 1, padding: 12, fontWeight: 700 }}
+              >
+                Try Again
+              </button>
+              <button
+                onClick={() => onClose(false)}
+                style={{ flex: 1, padding: 12, background: 'var(--bg)', border: '1px solid var(--border)', borderRadius: 12, cursor: 'pointer', fontWeight: 600 }}
+              >
+                Close
+              </button>
+            </div>
+          </div>
+        )}
+      </div>
+    </Modal>
+  );
+}
+
 // ─── WALLET MODAL ─────────────────────────────────────────────────────────────
-function WalletModal({ wallet:w, transactions:txns, onClose, onDeposit, onWithdraw }) {
-  const [tab,     setTab]     = useState('balance');
-  const [amount,  setAmount]  = useState('100');
-  const [method,  setMethod]  = useState('telebirr');
+function WalletModal({ wallet: w, transactions: txns, onClose, onDeposit, onWithdraw, pollStatus }) {
+  const [tab, setTab] = useState('balance');
+  const [amount, setAmount] = useState('100');
+  const [method, setMethod] = useState('chapa');
   const [account, setAccount] = useState('');
-  const [busy,    setBusy]    = useState(false);
-  const [err,     setErr]     = useState('');
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState('');
+  const [pendingDeposit, setPendingDeposit] = useState(null);
+  const [depositSuccess, setDepositSuccess] = useState(false);
 
   const bal = w?.withdrawable_balance || 0;
 
   async function doDeposit(e) {
     e.preventDefault();
     const amt = parseFloat(amount);
-    if (!amt||amt<=0) { setErr('Enter a valid amount'); return; }
+    if (!amt || amt <= 0) { setErr('Enter a valid amount'); return; }
+    if (amt < 10) { setErr('Minimum deposit is 10 ETB'); return; }
+
     setBusy(true); setErr('');
     const res = await onDeposit(amt, method);
     setBusy(false);
-    if (res.success) { showToast(`Deposited ${amt} ETB`,'success'); setTab('balance'); }
-    else setErr(res.error||'Deposit failed');
+
+    if (res.requiresGateway && res.checkoutUrl) {
+      setPendingDeposit({
+        ref: res.merchantReference,
+        url: res.checkoutUrl,
+        amount: amt
+      });
+      window.open(res.checkoutUrl, '_blank', 'noopener,noreferrer');
+
+      // Poll payment status
+      if (pollStatus) {
+        const pollRes = await pollStatus(res.merchantReference);
+        if (pollRes.success) {
+          setDepositSuccess(true);
+          setPendingDeposit(null);
+          showToast(`✅ Verified deposit of ${amt} ETB credited!`, 'success');
+          setTimeout(() => {
+            setTab('balance');
+            setDepositSuccess(false);
+          }, 1500);
+        } else {
+          setErr(pollRes.error || 'Payment confirmation timed out.');
+          setPendingDeposit(null);
+        }
+      }
+    } else if (res.success) {
+      showToast(`Deposited ${amt} ETB`, 'success');
+      setTab('balance');
+    } else {
+      setErr(res.error || 'Deposit failed');
+    }
   }
 
   async function doWithdraw(e) {
     e.preventDefault();
     const amt = parseFloat(amount);
-    if (!amt||amt<=0) { setErr('Enter a valid amount'); return; }
+    if (!amt || amt <= 0) { setErr('Enter a valid amount'); return; }
     setBusy(true); setErr('');
     const res = await onWithdraw(amt, method, account);
     setBusy(false);
-    if (res.success) { showToast(`Withdrew ${amt} ETB`,'success'); setTab('balance'); }
-    else setErr(res.error||'Withdrawal failed');
+    if (res.success) { showToast(`Withdrew ${amt} ETB`, 'success'); setTab('balance'); }
+    else setErr(res.error || 'Withdrawal failed');
   }
 
   return (
-    <Modal onClose={onClose} maxWidth={460}>
-      <ModalHead title="Challenge Wallet" sub="ETB balances · deposits · withdrawals" onClose={onClose}/>
-      <div style={{ padding:'0 24px 24px' }}>
-        <div style={{ display:'flex', background:'var(--bg)', borderRadius:12, padding:4, gap:4, marginBottom:18 }}>
-          {['balance','deposit','withdraw','history'].map(t=>(
-            <button key={t} onClick={()=>{setTab(t);setErr('');}} style={{ flex:1, padding:'8px 4px', borderRadius:8, border:'none', background:tab===t?'var(--white,#fff)':'transparent', color:tab===t?'var(--green)':'var(--text-muted)', fontWeight:tab===t?700:500, fontSize:12, cursor:'pointer' }}>
-              {t.charAt(0).toUpperCase()+t.slice(1)}
+    <Modal onClose={onClose} maxWidth={480}>
+      <ModalHead title="Challenge Wallet" sub="ETB balances · deposits · transactions" onClose={onClose} />
+      <div style={{ padding: '0 24px 24px' }}>
+        <div style={{ display: 'flex', background: 'var(--bg)', borderRadius: 12, padding: 4, gap: 4, marginBottom: 18 }}>
+          {['balance', 'deposit', 'withdraw', 'history'].map(t => (
+            <button key={t} onClick={() => { setTab(t); setErr(''); setPendingDeposit(null); }} style={{ flex: 1, padding: '8px 4px', borderRadius: 8, border: 'none', background: tab === t ? 'var(--white,#fff)' : 'transparent', color: tab === t ? 'var(--green)' : 'var(--text-muted)', fontWeight: tab === t ? 700 : 500, fontSize: 12, cursor: 'pointer' }}>
+              {t.charAt(0).toUpperCase() + t.slice(1)}
             </button>
           ))}
         </div>
 
-        {err && <div style={{ background:'#fef2f2', border:'1px solid #fecaca', borderRadius:10, padding:'10px 14px', color:'#dc2626', fontSize:13, marginBottom:14 }}>{err}</div>}
+        {err && <div style={{ background: '#fef2f2', border: '1px solid #fecaca', borderRadius: 10, padding: '10px 14px', color: '#dc2626', fontSize: 13, marginBottom: 14 }}>{err}</div>}
 
         {/* BALANCE */}
-        {tab==='balance' && (
-          <div style={{ display:'flex', flexDirection:'column', gap:10 }}>
-            <div style={{ background:'linear-gradient(135deg,#065f46,#059669)', borderRadius:16, padding:'20px 22px', color:'#fff' }}>
-              <div style={{ fontSize:12, opacity:.8, marginBottom:4 }}>Withdrawable Balance</div>
-              <div style={{ fontSize:32, fontWeight:900 }}>{bal.toFixed(2)} ETB</div>
-              <div style={{ display:'flex', gap:16, marginTop:12, fontSize:12, opacity:.85 }}>
-                <span>🏆 {(w?.challenge_winnings||0).toFixed(2)} won</span>
-                <span>⭐ {w?.nura_points||0} pts</span>
-                <span>⚡ {w?.xp||0} XP</span>
+        {tab === 'balance' && (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+            <div style={{ background: 'linear-gradient(135deg,#065f46,#059669)', borderRadius: 16, padding: '20px 22px', color: '#fff' }}>
+              <div style={{ fontSize: 12, opacity: .8, marginBottom: 4 }}>Withdrawable Balance</div>
+              <div style={{ fontSize: 32, fontWeight: 900 }}>{bal.toFixed(2)} ETB</div>
+              <div style={{ display: 'flex', gap: 16, marginTop: 12, fontSize: 12, opacity: .85 }}>
+                <span>🏆 {(w?.challenge_winnings || 0).toFixed(2)} won</span>
+                <span>⭐ {w?.nura_points || 0} pts</span>
+                <span>⚡ {w?.xp || 0} XP</span>
               </div>
             </div>
-            <div style={{ display:'grid', gridTemplateColumns:'1fr 1fr', gap:10 }}>
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
               {[
-                { label:'Winnings',       val:`${(w?.challenge_winnings||0).toFixed(2)} ETB`, color:'#16a34a' },
-                { label:'Creator Rewards',val:`${(w?.creator_rewards||0).toFixed(2)} ETB`,    color:'#ca8a04' },
-                { label:'Nura Points',    val:`${w?.nura_points||0} pts`,                     color:'#7c3aed' },
-                { label:'XP Earned',      val:`${w?.xp||0} XP`,                               color:'#0284c7' },
-              ].map(s=>(
-                <div key={s.label} style={{ padding:'12px 14px', background:'var(--bg)', borderRadius:12, border:'1px solid var(--border)' }}>
-                  <div style={{ fontSize:11, color:'var(--text-muted)', marginBottom:4 }}>{s.label}</div>
-                  <div style={{ fontSize:17, fontWeight:800, color:s.color }}>{s.val}</div>
+                { label: 'Winnings', val: `${(w?.challenge_winnings || 0).toFixed(2)} ETB`, color: '#16a34a' },
+                { label: 'Creator Rewards', val: `${(w?.creator_rewards || 0).toFixed(2)} ETB`, color: '#ca8a04' },
+                { label: 'Nura Points', val: `${w?.nura_points || 0} pts`, color: '#7c3aed' },
+                { label: 'XP Earned', val: `${w?.xp || 0} XP`, color: '#0284c7' },
+              ].map(s => (
+                <div key={s.label} style={{ padding: '12px 14px', background: 'var(--bg)', borderRadius: 12, border: '1px solid var(--border)' }}>
+                  <div style={{ fontSize: 11, color: 'var(--text-muted)', marginBottom: 4 }}>{s.label}</div>
+                  <div style={{ fontSize: 17, fontWeight: 800, color: s.color }}>{s.val}</div>
                 </div>
               ))}
             </div>
-            <div style={{ display:'flex', gap:10 }}>
-              <button onClick={()=>setTab('deposit')} className="btn-primary" style={{ flex:1, padding:12, fontWeight:700 }}>+ Deposit ETB</button>
-              <button onClick={()=>setTab('withdraw')} style={{ flex:1, padding:12, background:'var(--bg)', border:'1px solid var(--border)', borderRadius:12, cursor:'pointer', fontWeight:700, fontSize:14 }}>Withdraw</button>
+            <div style={{ display: 'flex', gap: 10 }}>
+              <button onClick={() => setTab('deposit')} className="btn-primary" style={{ flex: 1, padding: 12, fontWeight: 700 }}>+ Deposit ETB</button>
+              <button onClick={() => setTab('withdraw')} style={{ flex: 1, padding: 12, background: 'var(--bg)', border: '1px solid var(--border)', borderRadius: 12, cursor: 'pointer', fontWeight: 700, fontSize: 14 }}>Withdraw</button>
             </div>
           </div>
         )}
 
         {/* DEPOSIT */}
-        {tab==='deposit' && (
-          <form onSubmit={doDeposit} style={{ display:'flex', flexDirection:'column', gap:14 }}>
-            <div style={{ background:'#fffbeb', border:'1px solid #fef3c7', borderRadius:10, padding:12, fontSize:12, color:'#92400e' }}>
-              💡 Triggers a real Telebirr / CBE Birr payment in production. Balance updates after gateway confirmation.
-            </div>
-            <div>
-              <label style={{ fontSize:12, fontWeight:700, display:'block', marginBottom:6 }}>Amount (ETB)</label>
-              <input type="number" min={10} value={amount} onChange={e=>setAmount(e.target.value)} style={{ width:'100%', padding:'11px 14px', borderRadius:12, border:'1px solid var(--border)', fontSize:16, fontWeight:700, boxSizing:'border-box' }}/>
-              <div style={{ display:'flex', gap:8, marginTop:8, flexWrap:'wrap' }}>
-                {[50,100,200,500].map(v=><button key={v} type="button" onClick={()=>setAmount(String(v))} style={{ padding:'5px 12px', borderRadius:20, border:'1px solid var(--border)', background:amount===String(v)?'var(--green)':'var(--bg)', color:amount===String(v)?'#fff':'var(--text-muted)', fontSize:12, cursor:'pointer', fontWeight:600 }}>{v} ETB</button>)}
+        {tab === 'deposit' && (
+          pendingDeposit ? (
+            <div style={{ textAlign: 'center', padding: '24px 12px', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 14 }}>
+              <Icons.Loader size={36} color="var(--green)" style={{ animation: 'spin 1.2s linear infinite' }} />
+              <div style={{ fontSize: 18, fontWeight: 800 }}>Awaiting Deposit Confirmation</div>
+              <div style={{ fontSize: 13, color: 'var(--text-muted)', maxWidth: 360, lineHeight: 1.5 }}>
+                Complete the {pendingDeposit.amount} ETB deposit in the Chapa checkout window. Your balance will update automatically upon verification.
               </div>
-            </div>
-            <div>
-              <label style={{ fontSize:12, fontWeight:700, display:'block', marginBottom:8 }}>Payment Method</label>
-              <div style={{ display:'flex', gap:10 }}>
-                {PAY_METHODS.map(pm=>(
-                  <label key={pm.id} style={{ flex:1, display:'flex', alignItems:'center', gap:8, padding:'12px 14px', borderRadius:12, border:`1.5px solid ${method===pm.id?'var(--green)':'var(--border)'}`, background:method===pm.id?'rgba(22,163,74,.06)':'var(--bg)', cursor:'pointer' }}>
-                    <input type="radio" name="depM" checked={method===pm.id} onChange={()=>setMethod(pm.id)} style={{ accentColor:'var(--green)' }}/>
-                    <span style={{ fontSize:18 }}>{pm.emoji}</span>
-                    <span style={{ fontWeight:700, fontSize:13 }}>{pm.label}</span>
-                  </label>
-                ))}
+              <div style={{ background: 'var(--bg)', padding: '6px 14px', borderRadius: 20, fontSize: 12, fontFamily: 'monospace' }}>
+                Ref: {pendingDeposit.ref}
               </div>
+              {pendingDeposit.url && (
+                <a
+                  href={pendingDeposit.url}
+                  target="_blank"
+                  rel="noreferrer"
+                  style={{ fontSize: 13, color: 'var(--green)', fontWeight: 600, textDecoration: 'underline' }}
+                >
+                  Re-open Chapa Checkout Tab ↗
+                </a>
+              )}
+              <button
+                type="button"
+                onClick={() => setPendingDeposit(null)}
+                style={{ marginTop: 8, padding: '8px 16px', background: 'transparent', border: '1px solid var(--border)', borderRadius: 8, fontSize: 12, cursor: 'pointer' }}
+              >
+                Cancel and Return
+              </button>
             </div>
-            <button type="submit" disabled={busy} className="btn-primary" style={{ padding:13, fontSize:15, fontWeight:800 }}>
-              {busy?'Processing…':`Deposit ${amount||0} ETB`}
-            </button>
-          </form>
+          ) : depositSuccess ? (
+            <div style={{ textAlign: 'center', padding: '28px 12px', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 12 }}>
+              <Icons.CheckCircle size={40} color="#16a34a" />
+              <div style={{ fontSize: 18, fontWeight: 800, color: '#16a34a' }}>Deposit Verified!</div>
+              <div style={{ fontSize: 13, color: 'var(--text-muted)' }}>Your wallet balance has been credited.</div>
+            </div>
+          ) : (
+            <form onSubmit={doDeposit} style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+              <div style={{ background: 'rgba(22,163,74,.06)', border: '1px solid rgba(22,163,74,.2)', borderRadius: 10, padding: 12, fontSize: 12, color: 'var(--text)' }}>
+                🔒 <strong>Chapa Hosted Checkout:</strong> Supports Telebirr, CBE Birr, cards, and bank transfer. Balance is credited automatically after server-side verification.
+              </div>
+              <div>
+                <label style={{ fontSize: 12, fontWeight: 700, display: 'block', marginBottom: 6 }}>Amount (ETB)</label>
+                <input type="number" min={10} value={amount} onChange={e => setAmount(e.target.value)} style={{ width: '100%', padding: '11px 14px', borderRadius: 12, border: '1px solid var(--border)', fontSize: 16, fontWeight: 700, boxSizing: 'border-box' }} />
+                <div style={{ display: 'flex', gap: 8, marginTop: 8, flexWrap: 'wrap' }}>
+                  {[50, 100, 200, 500, 1000].map(v => (
+                    <button key={v} type="button" onClick={() => setAmount(String(v))} style={{ padding: '5px 12px', borderRadius: 20, border: '1px solid var(--border)', background: amount === String(v) ? 'var(--green)' : 'var(--bg)', color: amount === String(v) ? '#fff' : 'var(--text-muted)', fontSize: 12, cursor: 'pointer', fontWeight: 600 }}>
+                      {v} ETB
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <div>
+                <label style={{ fontSize: 12, fontWeight: 700, display: 'block', marginBottom: 8 }}>Payment Gateway</label>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                  {PAY_METHODS.map(pm => (
+                    <label key={pm.id} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '12px 14px', borderRadius: 12, border: `1.5px solid ${method === pm.id ? 'var(--green)' : 'var(--border)'}`, background: method === pm.id ? 'rgba(22,163,74,.06)' : 'var(--bg)', cursor: 'pointer' }}>
+                      <input type="radio" name="depM" checked={method === pm.id} onChange={() => setMethod(pm.id)} style={{ accentColor: 'var(--green)' }} />
+                      <span style={{ fontSize: 18 }}>{pm.emoji}</span>
+                      <span style={{ fontWeight: 700, fontSize: 13 }}>{pm.label}</span>
+                    </label>
+                  ))}
+                </div>
+              </div>
+              <button type="submit" disabled={busy} className="btn-primary" style={{ padding: 13, fontSize: 15, fontWeight: 800 }}>
+                {busy ? 'Opening Checkout...' : `Proceed to Deposit ${amount || 0} ETB`}
+              </button>
+            </form>
+          )
         )}
 
         {/* WITHDRAW */}
-        {tab==='withdraw' && (
-          <form onSubmit={doWithdraw} style={{ display:'flex', flexDirection:'column', gap:14 }}>
-            <div style={{ background:'rgba(22,163,74,.06)', border:'1px solid rgba(22,163,74,.2)', borderRadius:10, padding:12, fontSize:13 }}>
+        {tab === 'withdraw' && (
+          <form onSubmit={doWithdraw} style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+            <div style={{ background: 'rgba(22,163,74,.06)', border: '1px solid rgba(22,163,74,.2)', borderRadius: 10, padding: 12, fontSize: 13 }}>
               Available: <strong>{bal.toFixed(2)} ETB</strong>
             </div>
             <div>
-              <label style={{ fontSize:12, fontWeight:700, display:'block', marginBottom:6 }}>Amount (ETB)</label>
-              <input type="number" min={10} max={bal} value={amount} onChange={e=>setAmount(e.target.value)} style={{ width:'100%', padding:'11px 14px', borderRadius:12, border:'1px solid var(--border)', fontSize:16, fontWeight:700, boxSizing:'border-box' }}/>
+              <label style={{ fontSize: 12, fontWeight: 700, display: 'block', marginBottom: 6 }}>Amount (ETB)</label>
+              <input type="number" min={10} max={bal} value={amount} onChange={e => setAmount(e.target.value)} style={{ width: '100%', padding: '11px 14px', borderRadius: 12, border: '1px solid var(--border)', fontSize: 16, fontWeight: 700, boxSizing: 'border-box' }} />
             </div>
             <div>
-              <label style={{ fontSize:12, fontWeight:700, display:'block', marginBottom:8 }}>Withdraw to</label>
-              <div style={{ display:'flex', gap:10 }}>
-                {PAY_METHODS.map(pm=>(
-                  <label key={pm.id} style={{ flex:1, display:'flex', alignItems:'center', gap:8, padding:'12px 14px', borderRadius:12, border:`1.5px solid ${method===pm.id?'var(--green)':'var(--border)'}`, background:method===pm.id?'rgba(22,163,74,.06)':'var(--bg)', cursor:'pointer' }}>
-                    <input type="radio" name="wdM" checked={method===pm.id} onChange={()=>setMethod(pm.id)} style={{ accentColor:'var(--green)' }}/>
+              <label style={{ fontSize: 12, fontWeight: 700, display: 'block', marginBottom: 8 }}>Withdraw to</label>
+              <div style={{ display: 'flex', gap: 10 }}>
+                {PAY_METHODS.filter(p => p.id !== 'chapa').map(pm => (
+                  <label key={pm.id} style={{ flex: 1, display: 'flex', alignItems: 'center', gap: 8, padding: '12px 14px', borderRadius: 12, border: `1.5px solid ${method === pm.id ? 'var(--green)' : 'var(--border)'}`, background: method === pm.id ? 'rgba(22,163,74,.06)' : 'var(--bg)', cursor: 'pointer' }}>
+                    <input type="radio" name="wdM" checked={method === pm.id} onChange={() => setMethod(pm.id)} style={{ accentColor: 'var(--green)' }} />
                     <span>{pm.emoji}</span>
-                    <span style={{ fontWeight:700, fontSize:13 }}>{pm.label}</span>
+                    <span style={{ fontWeight: 700, fontSize: 13 }}>{pm.label}</span>
                   </label>
                 ))}
               </div>
             </div>
             <div>
-              <label style={{ fontSize:12, fontWeight:700, display:'block', marginBottom:6 }}>Account Number</label>
-              <input value={account} onChange={e=>setAccount(e.target.value)} placeholder="e.g. 0911234567" style={{ width:'100%', padding:'11px 14px', borderRadius:12, border:'1px solid var(--border)', fontSize:14, boxSizing:'border-box' }}/>
+              <label style={{ fontSize: 12, fontWeight: 700, display: 'block', marginBottom: 6 }}>Account Number</label>
+              <input value={account} onChange={e => setAccount(e.target.value)} placeholder="e.g. 0911234567" style={{ width: '100%', padding: '11px 14px', borderRadius: 12, border: '1px solid var(--border)', fontSize: 14, boxSizing: 'border-box' }} />
             </div>
-            <button type="submit" disabled={busy} className="btn-primary" style={{ padding:13, fontSize:15, fontWeight:800 }}>
-              {busy?'Processing…':`Withdraw ${amount||0} ETB`}
+            <button type="submit" disabled={busy} className="btn-primary" style={{ padding: 13, fontSize: 15, fontWeight: 800 }}>
+              {busy ? 'Processing…' : `Withdraw ${amount || 0} ETB`}
             </button>
           </form>
         )}
 
         {/* HISTORY */}
-        {tab==='history' && (
-          <div style={{ display:'flex', flexDirection:'column', gap:8 }}>
-            {(!txns||txns.length===0)
-              ? <div style={{ textAlign:'center', padding:40, color:'var(--text-muted)', fontSize:13 }}>No transactions yet.</div>
-              : txns.slice(0,30).map((tx,i)=>{
-                  const credit = ['deposit','payout','creator_reward','points_credit'].includes(tx.type);
-                  const amt    = Math.abs(tx.amount||0);
-                  return (
-                    <div key={tx.id||i} style={{ display:'flex', justifyContent:'space-between', alignItems:'center', padding:'10px 14px', background:'var(--bg)', borderRadius:12, border:'1px solid var(--border)' }}>
-                      <div>
-                        <div style={{ fontWeight:700, fontSize:13 }}>{tx.notes||tx.type}</div>
-                        <div style={{ fontSize:11, color:'var(--text-muted)' }}>{new Date(tx.created_at).toLocaleDateString()}</div>
+        {tab === 'history' && (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+            {(!txns || txns.length === 0)
+              ? <div style={{ textAlign: 'center', padding: 40, color: 'var(--text-muted)', fontSize: 13 }}>No transactions recorded yet.</div>
+              : txns.slice(0, 30).map((tx, i) => {
+                const credit = ['deposit', 'payout', 'prize_payout', 'creator_reward', 'points_credit'].includes(tx.type);
+                const amt = Math.abs(tx.amount || 0);
+                const status = tx.status || 'completed';
+                const statusColor = status === 'completed' ? '#16a34a' : status === 'pending' ? '#ca8a04' : '#dc2626';
+
+                return (
+                  <div key={tx.id || i} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '10px 14px', background: 'var(--bg)', borderRadius: 12, border: '1px solid var(--border)' }}>
+                    <div>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                        <span style={{ fontWeight: 700, fontSize: 13 }}>{tx.notes || tx.type}</span>
+                        <span style={{ fontSize: 10, padding: '2px 6px', borderRadius: 10, background: `${statusColor}15`, color: statusColor, fontWeight: 700 }}>
+                          {status}
+                        </span>
                       </div>
-                      <div style={{ fontWeight:800, fontSize:15, color:credit?'#16a34a':'#ef4444' }}>
-                        {credit?'+':'-'}{amt.toFixed(2)} ETB
+                      <div style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 2 }}>
+                        {tx.reference_id ? `${tx.reference_id} · ` : ''}{new Date(tx.created_at).toLocaleDateString()}
                       </div>
                     </div>
-                  );
-                })
+                    <div style={{ fontWeight: 800, fontSize: 15, color: credit ? '#16a34a' : '#ef4444' }}>
+                      {credit ? '+' : '-'}{amt.toFixed(2)} ETB
+                    </div>
+                  </div>
+                );
+              })
             }
           </div>
         )}
@@ -840,17 +1131,41 @@ export default function ChallengesSection() {
     isParticipant, getMyParticipation,
     joinChallenge, leaveChallenge, createChallenge,
     depositFunds, withdrawFunds,
+    initiateChallengeCheckout, initiateWalletDeposit, pollPaymentStatus, reload,
     getLeaderboard, getChallengeEvents,
   } = useChallenges();
 
   // All UI state is LOCAL — zero shared state with Community feed/groups/messages
-  const [catFilter,   setCatFilter]   = useState('all');
-  const [stakeFilter, setStakeFilter] = useState('all');
-  const [selected,    setSelected]    = useState(null);
-  const [showWallet,  setShowWallet]  = useState(false);
-  const [showNura,    setShowNura]    = useState(false);
-  const [showManual,  setShowManual]  = useState(false);
-  const [joiningId,   setJoiningId]   = useState(null);
+  const [catFilter,         setCatFilter]         = useState('all');
+  const [stakeFilter,       setStakeFilter]       = useState('all');
+  const [selected,          setSelected]          = useState(null);
+  const [showWallet,        setShowWallet]        = useState(false);
+  const [showNura,          setShowNura]          = useState(false);
+  const [showManual,        setShowManual]        = useState(false);
+  const [joiningId,         setJoiningId]         = useState(null);
+  const [checkoutChallenge, setCheckoutChallenge] = useState(null);
+
+  // Detect gateway return redirects (?challenge_payment=success, ?wallet_deposit=success)
+  useEffect(() => {
+    try {
+      const params = new URLSearchParams(window.location.search);
+      if (params.get('challenge_payment') === 'success') {
+        showToast('🎉 Challenge stake payment verified! You are officially enrolled.', 'success');
+        if (reload) reload();
+        window.history.replaceState({}, document.title, window.location.pathname);
+      } else if (params.get('wallet_deposit') === 'success') {
+        showToast('💰 Wallet deposit confirmed! Your balance has been updated.', 'success');
+        if (reload) reload();
+        window.history.replaceState({}, document.title, window.location.pathname);
+      } else if (params.get('payment_status') === 'failed') {
+        const err = params.get('error') || 'Payment verification failed';
+        showToast(`❌ ${err}`, 'error');
+        window.history.replaceState({}, document.title, window.location.pathname);
+      }
+    } catch (e) {
+      console.warn('URL param check warning:', e);
+    }
+  }, [reload]);
 
   const filtered = (challenges||[]).filter(ch => {
     if (catFilter!=='all' && ch.category!==catFilter) return false;
@@ -862,17 +1177,11 @@ export default function ChallengesSection() {
   const handleJoin = useCallback(async (ch) => {
     if (joiningId) return;
 
-    if (ch.is_monetary && ch.entry_fee>0) {
-      const bal = wallet?.withdrawable_balance||0;
-      if (bal < ch.entry_fee) {
-        showToast(`Need ${ch.entry_fee} ETB but you have ${bal.toFixed(2)} ETB. Deposit first.`,'error');
-        setShowWallet(true);
-        return;
-      }
-      const ok = window.confirm(
-        `Join "${ch.title}"?\n\nEntry: ${ch.entry_fee} ETB\nPrize pool: ${(ch.prize_pool||0).toLocaleString()} ETB (88%)\nPlatform: 10%  ·  Creator: 2%\n\nStake is held in escrow. Proceed?`
-      );
-      if (!ok) return;
+    // Monetary challenge: open dedicated checkout modal with 10/2/88 breakdown
+    if (ch.is_monetary && ch.entry_fee > 0) {
+      setCheckoutChallenge(ch);
+      if (selected?.id === ch.id) setSelected(null);
+      return;
     }
 
     setJoiningId(ch.id);
@@ -880,12 +1189,12 @@ export default function ChallengesSection() {
     setJoiningId(null);
 
     if (res.success) {
-      showToast(`✅ Joined "${ch.title}"!`,'success');
-      window.dispatchEvent(new CustomEvent('nuracare:challenge_joined',{ detail:{ challengeId:ch.id }}));
+      showToast(`✅ Joined "${ch.title}"!`, 'success');
+      window.dispatchEvent(new CustomEvent('nuracare:challenge_joined', { detail: { challengeId: ch.id } }));
     } else {
-      showToast(res.error||'Could not join','error');
+      showToast(res.error || 'Could not join', 'error');
     }
-  }, [joiningId, wallet, joinChallenge]);
+  }, [joiningId, joinChallenge, selected]);
 
   const handleLeave = useCallback(async (ch) => {
     const ok = window.confirm(`Leave "${ch.title}"?${ch.is_monetary?' Your stake will be reviewed per challenge rules.':''}`);
@@ -1053,6 +1362,29 @@ export default function ChallengesSection() {
           onClose={()=>setShowWallet(false)}
           onDeposit={depositFunds}
           onWithdraw={withdrawFunds}
+          pollStatus={pollPaymentStatus}
+        />
+      )}
+
+      {checkoutChallenge && (
+        <ChallengeCheckoutModal
+          ch={checkoutChallenge}
+          wallet={wallet}
+          onClose={(joined) => {
+            setCheckoutChallenge(null);
+            if (joined) {
+              showToast(`✅ Successfully enrolled in "${checkoutChallenge.title}"!`, 'success');
+              if (reload) reload();
+              window.dispatchEvent(new CustomEvent('nuracare:challenge_joined', { detail: { challengeId: checkoutChallenge.id } }));
+            }
+          }}
+          onJoinWallet={async (cid) => {
+            return await joinChallenge(cid, { payMethod: 'wallet' });
+          }}
+          onJoinGateway={async (cid) => {
+            return await initiateChallengeCheckout(cid);
+          }}
+          pollStatus={pollPaymentStatus}
         />
       )}
 
