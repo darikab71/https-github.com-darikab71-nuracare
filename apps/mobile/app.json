@@ -7,6 +7,15 @@
     "scheme": "nuracare",
     "icon": "./assets/images/icon.png",
     "owner": "z01a",
+    "runtimeVersion": {
+      "policy": "appVersion"
+    },
+    "updates": {
+      "url": "https://u.expo.dev/49bdada9-81ea-438e-8a45-48ad954ecf49",
+      "enabled": true,
+      "checkAutomatically": "ON_LOAD",
+      "fallbackToCacheTimeout": 0
+    },
     "extra": {
       "router": {},
       "eas": {

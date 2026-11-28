@@ -45,6 +45,12 @@ jobs:
           APK_URL=$(echo "$BUILD_OUTPUT" | jq -r '.[0].artifacts.buildUrl // .artifacts.applicationArchiveUrl // empty')
           echo "APK_URL=$APK_URL" >> $GITHUB_ENV
 
+      - name: Download Built APK to Website Public Folder
+        if: env.APK_URL != ''
+        run: |
+          echo "Replacing apps/web/public/nuracare.apk from $APK_URL"
+          curl -fSL "$APK_URL" -o apps/web/public/nuracare.apk
+
       - name: Sync Metadata
         run: |
           node scripts/auto_publish_app.js --sync-only
@@ -53,10 +59,10 @@ jobs:
         run: |
           git config --global user.name "github-actions[bot]"
           git config --global user.email "github-actions[bot]@users.noreply.github.com"
-          git add apps/web/public/version.json apps/web/public/remote-config.json || true
+          git add apps/web/public/nuracare.apk apps/web/public/version.json apps/web/public/remote-config.json || true
           if git diff --staged --quiet; then
             echo "No updates to commit."
           else
-            git commit -m "chore(release): auto-publish updated NuraCare version metadata [skip ci]"
+            git commit -m "chore(release): auto-publish updated NuraCare APK & version metadata [skip ci]"
             git push origin main
           fi

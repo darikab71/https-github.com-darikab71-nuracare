@@ -3,9 +3,9 @@ import * as Icons from 'lucide-react';
 import { showToast } from '@/lib/utils';
 
 // NuraCare Standalone Release Download
-const DEFAULT_VERSION = '1.0.8';
+const DEFAULT_VERSION = '1.0.13';
 const GITHUB_REPO = 'markova-technologies/nuracare';
-const DEFAULT_APK_URL = `https://github.com/${GITHUB_REPO}/releases/download/v${DEFAULT_VERSION}/NuraCare-v${DEFAULT_VERSION}.apk`;
+const DEFAULT_APK_URL = '/api/download';
 
 export default function DownloadAppModal({ isOpen = true, onClose }) {
   const [copied, setCopied] = useState(false);

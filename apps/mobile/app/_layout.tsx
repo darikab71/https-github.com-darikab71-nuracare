@@ -10,6 +10,7 @@ import { ProfileProvider, useProfile } from '../src/context/ProfileContext';
 import { getProfile } from '../src/storage/profileStorage';
 
 import * as SplashScreen from 'expo-splash-screen';
+import * as Updates from 'expo-updates';
 import Constants from 'expo-constants';
 import { checkForAppUpdates } from '../src/services/versionCheck';
 import { useRemoteConfigStore } from '../src/store/remoteConfigStore';
@@ -20,25 +21,18 @@ import { analytics } from '../src/services/analytics';
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
 
-// Silent OTA update check — downloads new JS bundle in background if available via EAS Update
-// The new bundle is applied on NEXT app launch (no disruption to current session)
+// Silent OTA update check — checks, downloads, and stages new JS/asset bundles in background.
+// The downloaded update is applied automatically on the next safe app restart.
 async function checkOTAUpdate() {
-  if (Platform.OS === 'web') return;
+  if (Platform.OS === 'web' || __DEV__) return;
   try {
-    // @ts-ignore
-    const Updates = await import('expo-updates').catch(() => null);
-    if (!Updates) return;
-    // Only run in production (not Expo Go dev)
-    if (Updates.isEmbeddedLaunch === false || __DEV__) return;
-    const result = await Updates.checkForUpdateAsync().catch(() => null);
-    if (result?.isAvailable) {
-      // Download silently — do NOT reload immediately (apply on next launch)
-      await Updates.fetchUpdateAsync().catch(() => {});
-      // Optional: reload right away if user is on splash/idle (uncomment to auto-apply)
-      // await Updates.reloadAsync().catch(() => {});
+    if (!Updates.isEnabled) return;
+    const result = await Updates.checkForUpdateAsync();
+    if (result.isAvailable) {
+      await Updates.fetchUpdateAsync();
     }
   } catch {
-    // Non-blocking — OTA check must never crash the app
+    // Non-blocking — OTA network checks must never crash or delay app startup
   }
 }
 

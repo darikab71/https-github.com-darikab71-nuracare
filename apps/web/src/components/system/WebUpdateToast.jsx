@@ -21,9 +21,10 @@ export default function WebUpdateToast() {
         if (!res.ok) return;
         const data = await res.json();
         
-        const localVersion = localStorage.getItem('nuracare_web_version') || '1.0.3';
-        if (data.appVersion && data.appVersion !== localVersion) {
-          setLatestVersion(data.appVersion);
+        const nextVersion = data.webVersion || data.appVersion;
+        const localVersion = localStorage.getItem('nuracare_web_version') || '1.0.7';
+        if (nextVersion && nextVersion !== localVersion) {
+          setLatestVersion(nextVersion);
           setHasUpdate(true);
         }
       } catch {}

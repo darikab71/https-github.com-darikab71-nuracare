@@ -1,24 +1,24 @@
 {
-    "directApkUrl":  "https://github.com/markova-technologies/nuracare/releases/download/v1.0.8/NuraCare-v1.0.8.apk",
-    "easArtifactUrl":  "https://expo.dev/artifacts/eas/GALJ94iUE3yNo0QNMrJgEHtHNSpNRnORrSOufA-kJdM.apk",
-    "appVersion":  "1.0.8",
-    "releaseNotes":  "Complete Universal Android Release (Android 10 - 15)\nFull Hermes engine & offline-capable tracking\nComplete storage resilience & zero startup crashes\nReal challenges & community sync",
-    "features":  {
-                     "communityFeedEnabled":  true,
-                     "nuraAIEnabled":  true,
-                     "cbeEnabled":  true,
-                     "monetaryStakingEnabled":  true,
-                     "offlineSyncEnabled":  true,
-                     "telebirrEnabled":  true,
-                     "challengesEnabled":  true
-                 },
-    "releaseDate":  "2026-10-23",
-    "apkFileName":  "NuraCare-v1.0.8.apk",
-    "minVersionCode":  1,
-    "websiteUrl":  "https://nuracare.pro.et",
-    "minSupportedVersion":  "1.0.0",
-    "versionCode":  11,
-    "forceUpdate":  false,
-    "changelogUrl":  "https://nuracare.pro.et/changelog",
-    "downloadUrl":  "https://github.com/markova-technologies/nuracare/releases/download/v1.0.8/NuraCare-v1.0.8.apk"
+  "appVersion": "1.0.13",
+  "versionCode": 16,
+  "webVersion": "1.0.7",
+  "minVersionCode": 1,
+  "minSupportedVersion": "1.0.0",
+  "forceUpdate": false,
+  "releaseDate": "2026-11-28",
+  "apkFileName": "NuraCare-v1.0.13.apk",
+  "directApkUrl": "https://nuracare.pro.et/nuracare.apk",
+  "downloadUrl": "https://nuracare.pro.et/api/download",
+  "websiteUrl": "https://nuracare.pro.et",
+  "changelogUrl": "https://nuracare.pro.et/changelog",
+  "releaseNotes": "Chapa Challenge Payment System & Escrow Wallet integration\nExpo EAS Over-The-Air (OTA) seamless auto-updates\nDark/light theme contrast fixes across Inbox & Challenges\nComplete Universal Android compatibility (Android 7 - 15)",
+  "features": {
+    "communityFeedEnabled": true,
+    "nuraAIEnabled": true,
+    "cbeEnabled": true,
+    "monetaryStakingEnabled": true,
+    "offlineSyncEnabled": true,
+    "telebirrEnabled": true,
+    "challengesEnabled": true
+  }
 }

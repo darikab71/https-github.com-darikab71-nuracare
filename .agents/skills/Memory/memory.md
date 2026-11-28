@@ -4970,3 +4970,73 @@ continue doing wht you started
 - Actions: Hardened mobile `challengeEngine.ts`, updated `tests/challenge_payment_system.test.mjs`, verified all 6 payment system tests and mobile TypeScript compilation, and recorded Turn 274 in perpetual memory ledger.
 
 ---
+
+#### Turn 275 (November 28, 2026 - Current Turn)
+##### 👤 User Prompt:
+```text
+your good to go biut make sure the app and the site is working and updated
+```
+
+##### 🤖 Agent Response:
+- Verified Web & Mobile Builds:
+  1. `apps/web/api/payment.js`: `node --check` passed cleanly.
+  2. `apps/web`: `npm run build` (Vite production build) succeeded in 1m 4s with **0 errors**.
+  3. `apps/mobile`: `npx tsc -p apps/mobile/tsconfig.json --noEmit` succeeded with **0 TypeScript errors**.
+  4. `tests/challenge_payment_system.test.mjs`: **6/6 tests passing**.
+- Committed & Pushed to GitHub:
+  1. Committed all 11 updated/created files (`fc1c991`: `feat(payments): integrate Chapa Challenge Payment System & atomic ledger`).
+  2. Pushed `main` to both `markova/main` (`e34d58a..fc1c991`) and `origin/main` (`ff59f89..fc1c991`).
+- Live Site & API Verification (`https://nuracare.pro.et`):
+  1. `GET https://nuracare.pro.et` returned `200 OK`.
+  2. `GET https://nuracare.pro.et/api/payment?action=challenge-payment-status` returned `401 Unauthorized`, confirming the new JWT-authenticated payment endpoint is live on Vercel.
+- Actions: Verified web build and API syntax, committed and pushed `fc1c991` to `markova/main` and `origin/main`, verified live site and payment API response, and recorded Turn 275 in perpetual memory ledger.
+
+---
+
+#### Turn 276 (November 28, 2026 - Current Turn)
+##### 👤 User Prompt:
+```text
+continue
+```
+
+##### 🤖 Agent Response:
+- Checked Deployment & CLI Tools:
+  1. `supabase` CLI and `vercel` CLI are not installed locally in this environment (Vercel auto-deployment from `markova/main` is already live and serving `https://nuracare.pro.et`).
+  2. `eas` CLI is installed and logged in as `darikab71` (`biruka063@gmail.com`, with `NODE_OPTIONS="--use-system-ca"`).
+  3. Triggered `eas build --platform android --profile preview --non-interactive --no-wait` in `apps/mobile`, which returned `Entity Not Authorized` on `AppEntity[49bdada9-81ea-438e-8a45-48ad954ecf49]` because `apps/mobile/app.json` is configured with `"owner": "z01a"`.
+- Actions: Verified CLI availability, attempted EAS preview APK build, identified owner/account permission mismatch (`z01a` vs `darikab71`), and recorded Turn 276 in perpetual memory ledger.
+
+---
+
+#### Turn 277 (November 28, 2026 - Current Turn)
+##### 👤 User Prompt:
+```text
+make the app file and also the downlaodble apk in the site so they can dwonlaode it to the site there is an exiting file relpace it with it and also make sure this app # MASTER ENGINEERING PROMPT: BUILD NURACARE'S SELF-UPDATING MOBILE AND WEB PLATFORM...
+```
+
+##### 🤖 Agent Response:
+- Phase 1 (Repository Audit):
+  1. Identified that `expo-updates` was missing from `apps/mobile/package.json`, `app.json` lacked `runtimeVersion` and `updates`, and `eas.json` lacked `channel` bindings.
+  2. Found and fixed a bug in `apps/mobile/app/_layout.tsx` (`Updates.isEmbeddedLaunch === false` would prevent devices already on an OTA update from checking for subsequent OTA updates).
+  3. Identified hardcoded `v1.0.8` references in `apps/web/api/download.js`, `apps/web/api/version.js`, `apps/web/public/version.json`, `apps/web/public/remote-config.json`, and `DownloadAppModal.jsx`.
+- Phase 2 (Expo Over-The-Air Updates):
+  1. Installed SDK 56-compatible `expo-updates` (`~56.0.28`) in `apps/mobile`.
+  2. Configured `apps/mobile/app.json` with `runtimeVersion: { policy: "appVersion" }` and `updates: { url: "https://u.expo.dev/49bdada9-81ea-438e-8a45-48ad954ecf49", enabled: true, checkAutomatically: "ON_LOAD", fallbackToCacheTimeout: 0 }`.
+  3. Configured `apps/mobile/eas.json` channels: `development`, `preview`, and `production`.
+  4. Verified via `npx expo config --type public --json`.
+- Phase 3 (GitHub Actions OTA Pipeline):
+  1. Created `.github/workflows/publish-mobile-ota.yml` triggered on `push` to `main` (scoped to `apps/mobile/**` and `packages/shared/**`) and `workflow_dispatch` with concurrency serialization (`cancel-in-progress: false`).
+  2. Validates TypeScript, Expo config, and `npx expo export --platform android` before publishing via `eas update --channel "$CHANNEL"`.
+- Phase 4 (App Startup Update Lifecycle):
+  1. Updated `apps/mobile/app/_layout.tsx` to import `expo-updates`, check `Updates.isEnabled`, run `Updates.checkForUpdateAsync()` and `Updates.fetchUpdateAsync()` silently on startup without blocking splash/UI, and apply on next restart.
+- Phase 5 (Website APK Download & Metadata Sync):
+  1. Updated `apps/web/api/download.js` to dynamically resolve the latest GitHub Release `.apk` asset and fall back to `/nuracare.apk` on the site.
+  2. Updated `apps/web/api/version.js`, `apps/web/public/version.json`, `apps/web/public/remote-config.json`, `DownloadAppModal.jsx`, and `WebUpdateToast.jsx` (separated `webVersion` from `appVersion`) to `v1.0.13` (`versionCode: 16`).
+  3. Updated `.github/workflows/auto_app_update.yml` so EAS APK builds automatically replace `apps/web/public/nuracare.apk` and push metadata updates.
+- Verification:
+  1. `node --test tests/challenge_payment_system.test.mjs`: **6/6 passing**.
+  2. `npx tsc -p apps/mobile/tsconfig.json --noEmit`: **0 TypeScript errors**.
+  3. `apps/web` `npm run build`: **0 errors** (`✓ built in 33.74s`).
+  4. Note on native APK rebuild: `eas update:configure` / `eas build` still requires `z01a` Expo account authorization (`EXPO_TOKEN` in GitHub Actions or `eas login` as `z01a`) to compile and replace `apps/web/public/nuracare.apk` with the new native binary containing `expo-updates`.
+
+---

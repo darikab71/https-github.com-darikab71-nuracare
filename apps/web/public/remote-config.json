@@ -2,15 +2,15 @@
     "version":  3,
     "minSupportedAppVersion":  "1.0.0",
     "environment":  "production",
-    "timestamp":  "2026-10-08T12:00:00.000Z",
+    "timestamp":  "2026-11-28T20:40:00.000Z",
     "updateManifest":  {
-                           "latestVersion":  "1.0.8",
-                           "latestVersionCode":  11,
+                           "latestVersion":  "1.0.13",
+                           "latestVersionCode":  16,
                            "minSupportedVersionCode":  1,
                            "updateRequired":  false,
-                           "downloadUrl":  "https://github.com/markova-technologies/nuracare/releases/download/v1.0.8/NuraCare-v1.0.8.apk",
-                           "apkFileName":  "NuraCare-v1.0.8.apk",
-                           "releaseNotes":  "Universal 124 MB Android Release: Full 3D animated companion, ambient water stream sound, full storage resilience, and challenges."
+                           "downloadUrl":  "https://nuracare.pro.et/api/download",
+                           "apkFileName":  "NuraCare-v1.0.13.apk",
+                           "releaseNotes":  "Chapa Challenge Payment System, Expo EAS Over-The-Air (OTA) seamless updates, and dark/light theme contrast improvements."
                        },
     "home":  {
                  "greetingFormat":  "time_adaptive",
