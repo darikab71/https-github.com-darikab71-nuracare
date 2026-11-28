@@ -85,9 +85,9 @@ Before bumping the version or initiating an EAS build, complete each step:
    ```
 
 3. **Verify EAS Ownership & Project ID:**
-   - Account: `@z01a`
-   - Project ID: `49bdada9-81ea-438e-8a45-48ad954ecf49`
-   - Command: `eas whoami`
+   - Account: `@darikab71`
+   - Project ID: `c8ef278f-9fa4-426b-b682-73785a5bea8d`
+   - Command: `eas whoami` (must show `darikab71`)
 
 4. **Trigger Cloud Build with Scratch Routing:**
    ```bash

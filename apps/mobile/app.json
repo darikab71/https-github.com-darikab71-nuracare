@@ -6,12 +6,12 @@
     "orientation": "portrait",
     "scheme": "nuracare",
     "icon": "./assets/images/icon.png",
-    "owner": "z01a",
+    "owner": "darikab71",
     "runtimeVersion": {
       "policy": "appVersion"
     },
     "updates": {
-      "url": "https://u.expo.dev/49bdada9-81ea-438e-8a45-48ad954ecf49",
+      "url": "https://u.expo.dev/c8ef278f-9fa4-426b-b682-73785a5bea8d",
       "enabled": true,
       "checkAutomatically": "ON_LOAD",
       "fallbackToCacheTimeout": 0
@@ -19,11 +19,10 @@
     "extra": {
       "router": {},
       "eas": {
-        "projectId": "49bdada9-81ea-438e-8a45-48ad954ecf49"
+        "projectId": "c8ef278f-9fa4-426b-b682-73785a5bea8d"
       }
     },
     "android": {
-      "jsEngine": "hermes",
       "package": "com.darikab71.nuracaremobile",
       "versionCode": 16,
       "adaptiveIcon": {
