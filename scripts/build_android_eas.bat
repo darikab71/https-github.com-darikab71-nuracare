@@ -13,5 +13,5 @@ if exist "D:\Projects\Markova Projects\nuracare\apps\mobile" (
   exit /b 1
 )
 call eas whoami
-call eas build --platform android --profile preview --non-interactive --no-wait
+call eas build --platform android --profile production-apk --non-interactive --no-wait
 popd

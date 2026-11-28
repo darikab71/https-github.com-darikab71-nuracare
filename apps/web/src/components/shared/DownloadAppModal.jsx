@@ -12,7 +12,8 @@ export default function DownloadAppModal({ isOpen = true, onClose }) {
   const [versionData, setVersionData] = useState({
     appVersion: DEFAULT_VERSION,
     downloadUrl: DEFAULT_APK_URL,
-    apkFileName: `NuraCare-v${DEFAULT_VERSION}.apk`
+    apkFileName: `NuraCare-v${DEFAULT_VERSION}.apk`,
+    sizeBytes: 0
   });
 
   useEffect(() => {
@@ -28,7 +29,8 @@ export default function DownloadAppModal({ isOpen = true, onClose }) {
             setVersionData({
               appVersion: data.appVersion,
               downloadUrl: data.downloadUrl || DEFAULT_APK_URL,
-              apkFileName: data.apkFileName || `NuraCare-v${data.appVersion}.apk`
+              apkFileName: data.apkFileName || `NuraCare-v${data.appVersion}.apk`,
+              sizeBytes: data.sizeBytes || 0
             });
           }
         })
@@ -54,6 +56,9 @@ export default function DownloadAppModal({ isOpen = true, onClose }) {
 
   const currentVersion = versionData.appVersion || DEFAULT_VERSION;
   const apkFileName = versionData.apkFileName || `NuraCare-v${currentVersion}.apk`;
+  const apkSizeLabel = versionData.sizeBytes > 0
+    ? `~${Math.round(versionData.sizeBytes / (1024 * 1024))} MB`
+    : 'Universal APK';
   const activeDownloadUrl = versionData.downloadUrl || DEFAULT_APK_URL;
 
   // The QR code encodes the canonical versioned APK URL
@@ -205,7 +210,7 @@ export default function DownloadAppModal({ isOpen = true, onClose }) {
                   Complete standalone app bundle. Works on all Android 10 - 15 devices (Samsung, Xiaomi, Tecno, etc.).
                 </p>
                 <div style={{ fontSize: '11px', color: '#15803d', background: '#dcfce7', padding: '4px 8px', borderRadius: '6px', display: 'inline-block', fontWeight: 600, border: '1px solid #86efac' }}>
-                  📦 {apkFileName} • ~109 MB
+                  📦 {apkFileName} • {apkSizeLabel}
                 </div>
               </div>
             </div>

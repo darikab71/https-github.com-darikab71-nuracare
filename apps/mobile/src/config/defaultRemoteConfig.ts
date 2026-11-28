@@ -11,12 +11,12 @@ export const DEFAULT_REMOTE_CONFIG: RemoteConfigPayload = {
   environment: 'production',
   timestamp: new Date().toISOString(),
   updateManifest: {
-    latestVersion: '1.0.7',
-    latestVersionCode: 8,
+    latestVersion: '1.0.13',
+    latestVersionCode: 16,
     minSupportedVersionCode: 1,
     updateRequired: false,
-    downloadUrl: 'https://github.com/markova-technologies/nuracare/releases/download/v1.0.7/NuraCare-v1.0.7.apk',
-    releaseNotes: 'NuraCare v1.0.7: Startup stability fix, safe audio mode, full health onboarding and login flow.',
+    downloadUrl: 'https://nuracare.pro.et/api/download',
+    releaseNotes: 'NuraCare v1.0.13: Chapa Challenge Payment System, Expo EAS Over-The-Air (OTA) seamless updates, and dark/light theme contrast improvements.',
   },
   home: {
     greetingFormat: 'time_adaptive',

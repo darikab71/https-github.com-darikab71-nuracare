@@ -43,6 +43,7 @@ import {
 import { TSOM_TYPES } from '../src/lib/ethiopianCalendar';
 import ThemeSelectorModal from '../src/components/theme/ThemeSelectorModal';
 import { checkForAppUpdates } from '../src/services/versionCheck';
+import * as Updates from 'expo-updates';
 import Constants from 'expo-constants';
 
 export default function ProfileScreen() {
@@ -135,6 +136,34 @@ export default function ProfileScreen() {
 
   const handleFastingChange = async (mode: string) => {
     await setProfile({ fastingMode: mode });
+  };
+
+  const handleManualUpdateCheck = async () => {
+    if (!__DEV__ && Updates.isEnabled && Platform.OS !== 'web') {
+      try {
+        const ota = await Updates.checkForUpdateAsync();
+        if (ota.isAvailable) {
+          await Updates.fetchUpdateAsync();
+          Alert.alert(
+            '✨ Update Downloaded',
+            'A new over-the-air update for NuraCare is ready to apply.',
+            [
+              { text: 'Later', style: 'cancel' },
+              {
+                text: 'Restart Now',
+                onPress: () => {
+                  Updates.reloadAsync().catch(() => {});
+                },
+              },
+            ]
+          );
+          return;
+        }
+      } catch {
+        // Fall through to native APK version manifest check
+      }
+    }
+    await checkForAppUpdates(true);
   };
 
   const rawMeds = activeProfile.medications || '';
@@ -497,14 +526,14 @@ export default function ProfileScreen() {
             </View>
             <TouchableOpacity 
               style={[styles.addSmallBtn, { backgroundColor: theme.accentGlow, borderColor: theme.accentSecondary + '40' }]}
-              onPress={() => checkForAppUpdates(true)}
+              onPress={handleManualUpdateCheck}
               activeOpacity={0.7}
             >
               <Text style={[styles.addSmallBtnText, { color: theme.accent }]}>Check Updates</Text>
             </TouchableOpacity>
           </View>
           <Text style={[styles.sectionSubtitle, { color: theme.textSecondary }]}>
-            NuraCare v{Constants.expoConfig?.version || '1.0.10'} (Build {Constants.expoConfig?.android?.versionCode || 13}) • All latest features & challenges active
+            NuraCare v{Constants.expoConfig?.version || '1.0.13'} (Build {Constants.expoConfig?.android?.versionCode || 16}) • Live OTA updates active
           </Text>
         </View>
 

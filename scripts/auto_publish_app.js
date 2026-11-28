@@ -110,10 +110,10 @@ async function main() {
   let apkDownloadUrl = currentWebVersion.downloadUrl;
 
   if (!isSyncOnly) {
-    console.log('\nStarting EAS Build for Android (Preview profile APK)...');
+    console.log('\nStarting EAS Build for Android (production-apk profile)...');
     try {
       // Execute EAS build
-      const buildOutput = execSync('npx eas build -p android --profile preview --non-interactive --json', {
+      const buildOutput = execSync('npx eas build -p android --profile production-apk --non-interactive --json', {
         cwd: MOBILE_DIR,
         encoding: 'utf8',
         stdio: ['inherit', 'pipe', 'pipe']

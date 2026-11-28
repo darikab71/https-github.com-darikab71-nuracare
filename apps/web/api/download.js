@@ -10,8 +10,7 @@ export const config = { runtime: 'edge' };
 const REPO = 'markova-technologies/nuracare';
 
 export default async function handler(req) {
-  const origin = new URL(req.url).origin;
-  const siteApkFallback = `${origin}/nuracare.apk`;
+  const directLatestFallback = `https://github.com/${REPO}/releases/latest/download/nuracare.apk`;
 
   try {
     const headers = {
@@ -28,14 +27,18 @@ export default async function handler(req) {
 
     if (ghRes.ok) {
       const release = await ghRes.json();
-      const apkAsset = release.assets?.find(a => a.name.toLowerCase().endsWith('.apk'));
+      const assets = release.assets || [];
+      const versionedAsset = assets.find(
+        (a) => a.name.toLowerCase().endsWith('.apk') && a.name.toLowerCase() !== 'nuracare.apk'
+      );
+      const apkAsset = versionedAsset || assets.find((a) => a.name.toLowerCase().endsWith('.apk'));
       if (apkAsset?.browser_download_url) {
         return Response.redirect(apkAsset.browser_download_url, 302);
       }
     }
   } catch (err) {
-    console.error('[Download API] GitHub release lookup failed, using site APK fallback:', err);
+    console.error('[Download API] GitHub release lookup failed, using direct latest release fallback:', err);
   }
 
-  return Response.redirect(siteApkFallback, 302);
+  return Response.redirect(directLatestFallback, 302);
 }

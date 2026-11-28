@@ -27,8 +27,8 @@ export async function checkForAppUpdates(showUpToDateAlert = false): Promise<Ver
   if (Platform.OS === 'web') return null;
 
   try {
-    const currentVersion = Constants.expoConfig?.version || '1.0.7';
-    const currentVersionCode = Constants.expoConfig?.android?.versionCode || 8;
+    const currentVersion = Constants.expoConfig?.version || '1.0.13';
+    const currentVersionCode = Constants.expoConfig?.android?.versionCode || 16;
 
     const controller = new AbortController();
     const timeoutId = setTimeout(() => controller.abort(), 6000);

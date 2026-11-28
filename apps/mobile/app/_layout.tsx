@@ -129,9 +129,9 @@ function InnerLayout() {
   }
 
   // 2. Forced Update check (server-driven Level 3 update)
-  const currentCode = Constants.expoConfig?.android?.versionCode || 8;
+  const currentCode = Constants.expoConfig?.android?.versionCode || 16;
   const minCode = config?.updateManifest?.minSupportedVersionCode || 1;
-  const isOutdated = currentCode < minCode || (config?.updateManifest?.updateRequired && currentCode < (config.updateManifest.latestVersionCode || 8));
+  const isOutdated = currentCode < minCode || (config?.updateManifest?.updateRequired && currentCode < (config.updateManifest.latestVersionCode || 16));
 
   if (isOutdated && config?.updateManifest) {
     return (

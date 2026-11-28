@@ -27,12 +27,12 @@ const DEFAULT_CONFIG = {
   minSupportedAppVersion: '1.0.0',
   environment: 'production',
   updateManifest: {
-    latestVersion: '1.0.8',
-    latestVersionCode: 11,
+    latestVersion: '1.0.13',
+    latestVersionCode: 16,
     minSupportedVersionCode: 1,
     updateRequired: false,
-    downloadUrl: 'https://github.com/markova-technologies/nuracare/releases/download/v1.0.8/NuraCare-v1.0.8.apk',
-    releaseNotes: 'NuraCare v1.0.8: Full Hermes engine, startup stability fix, safe audio mode, full health onboarding and login flow.',
+    downloadUrl: 'https://nuracare.pro.et/api/download',
+    releaseNotes: 'NuraCare v1.0.13: Chapa Challenge Payment System, Expo EAS Over-The-Air (OTA) seamless updates, and universal Android compatibility.',
   },
   home: {
     greetingFormat: 'time_adaptive',

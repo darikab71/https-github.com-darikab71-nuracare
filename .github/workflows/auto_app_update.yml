@@ -35,34 +35,52 @@ jobs:
       - name: Detect Version & Build APK
         id: build_apk
         working-directory: apps/mobile
+        env:
+          EXPO_PUBLIC_SUPABASE_URL: ${{ vars.EXPO_PUBLIC_SUPABASE_URL }}
+          EXPO_PUBLIC_SUPABASE_ANON_KEY: ${{ vars.EXPO_PUBLIC_SUPABASE_ANON_KEY }}
+          EXPO_PUBLIC_API_URL: ${{ vars.EXPO_PUBLIC_API_URL || 'https://nuracare.pro.et' }}
         run: |
           VERSION=$(node -p "require('./app.json').expo.version")
           VERSION_CODE=$(node -p "require('./app.json').expo.android.versionCode")
-          echo "Building NuraCare v$VERSION (code $VERSION_CODE)..."
-          
-          BUILD_OUTPUT=$(eas build --platform android --profile preview --non-interactive --json)
+          echo "VERSION=$VERSION" >> $GITHUB_ENV
+          echo "Building production APK for NuraCare v$VERSION (code $VERSION_CODE)..."
+
+          BUILD_OUTPUT=$(eas build --platform android --profile production-apk --non-interactive --json)
           echo "BUILD_OUTPUT=$BUILD_OUTPUT" >> $GITHUB_ENV
           APK_URL=$(echo "$BUILD_OUTPUT" | jq -r '.[0].artifacts.buildUrl // .artifacts.applicationArchiveUrl // empty')
           echo "APK_URL=$APK_URL" >> $GITHUB_ENV
 
-      - name: Download Built APK to Website Public Folder
+      - name: Download Built APK for Release Upload
         if: env.APK_URL != ''
         run: |
-          echo "Replacing apps/web/public/nuracare.apk from $APK_URL"
-          curl -fSL "$APK_URL" -o apps/web/public/nuracare.apk
+          echo "Downloading built APK from $APK_URL"
+          curl -fSL "$APK_URL" -o "NuraCare-v${VERSION}.apk"
+          cp "NuraCare-v${VERSION}.apk" nuracare.apk
+
+      - name: Publish GitHub Release Assets
+        if: env.APK_URL != ''
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TAG="v${VERSION}"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "NuraCare-v${VERSION}.apk" "nuracare.apk" --clobber
+          else
+            gh release create "$TAG" "NuraCare-v${VERSION}.apk" "nuracare.apk" --title "NuraCare ${TAG}" --notes "Automated production APK release for NuraCare ${TAG} with Expo EAS OTA updates enabled."
+          fi
 
       - name: Sync Metadata
         run: |
           node scripts/auto_publish_app.js --sync-only
 
-      - name: Commit and Push Updated Website Files
+      - name: Commit and Push Updated Website Metadata
         run: |
           git config --global user.name "github-actions[bot]"
           git config --global user.email "github-actions[bot]@users.noreply.github.com"
-          git add apps/web/public/nuracare.apk apps/web/public/version.json apps/web/public/remote-config.json || true
+          git add apps/web/public/version.json apps/web/public/remote-config.json || true
           if git diff --staged --quiet; then
             echo "No updates to commit."
           else
-            git commit -m "chore(release): auto-publish updated NuraCare APK & version metadata [skip ci]"
+            git commit -m "chore(release): auto-publish updated NuraCare v${VERSION} metadata [skip ci]"
             git push origin main
           fi
