@@ -2,6 +2,12 @@ name: Auto Build & Publish NuraCare APK
 
 on:
   workflow_dispatch:
+    inputs:
+      apk_url:
+        description: 'Optional pre-built EAS APK URL (skips EAS build if provided)'
+        required: false
+        default: ''
+        type: string
 
 permissions:
   contents: write
@@ -17,6 +23,7 @@ jobs:
           fetch-depth: 0
 
       - name: Verify EXPO_TOKEN secret
+        if: github.event.inputs.apk_url == ''
         run: |
           if [ -z "${{ secrets.EXPO_TOKEN }}" ]; then
             echo "::error::EXPO_TOKEN repository secret is not configured."
@@ -29,10 +36,12 @@ jobs:
           node-version: 22
 
       - name: Install dependencies
+        if: github.event.inputs.apk_url == ''
         run: |
           npm ci --legacy-peer-deps || npm install --legacy-peer-deps
 
       - name: Setup EAS CLI
+        if: github.event.inputs.apk_url == ''
         uses: expo/expo-github-action@v8
         with:
           eas-version: latest
@@ -45,15 +54,21 @@ jobs:
           EXPO_PUBLIC_SUPABASE_URL: ${{ vars.EXPO_PUBLIC_SUPABASE_URL }}
           EXPO_PUBLIC_SUPABASE_ANON_KEY: ${{ vars.EXPO_PUBLIC_SUPABASE_ANON_KEY }}
           EXPO_PUBLIC_API_URL: ${{ vars.EXPO_PUBLIC_API_URL || 'https://nuracare.pro.et' }}
+          INPUT_APK_URL: ${{ github.event.inputs.apk_url }}
         run: |
           VERSION=$(node -p "require('./app.json').expo.version")
           VERSION_CODE=$(node -p "require('./app.json').expo.android.versionCode")
           echo "VERSION=$VERSION" >> $GITHUB_ENV
-          echo "Building production APK for NuraCare v$VERSION (code $VERSION_CODE)..."
 
-          BUILD_OUTPUT=$(eas build --platform android --profile production-apk --non-interactive --json)
-          APK_URL=$(echo "$BUILD_OUTPUT" | jq -r '(if type == "array" then .[0] else . end) | (.artifacts.buildUrl // .artifacts.applicationArchiveUrl // empty)')
-          echo "APK_URL=$APK_URL" >> $GITHUB_ENV
+          if [ -n "$INPUT_APK_URL" ]; then
+            echo "Using provided APK URL for NuraCare v$VERSION (code $VERSION_CODE)..."
+            echo "APK_URL=$INPUT_APK_URL" >> $GITHUB_ENV
+          else
+            echo "Building production APK for NuraCare v$VERSION (code $VERSION_CODE)..."
+            BUILD_OUTPUT=$(eas build --platform android --profile production-apk --non-interactive --json)
+            APK_URL=$(echo "$BUILD_OUTPUT" | jq -r '(if type == "array" then .[0] else . end) | (.artifacts.buildUrl // .artifacts.applicationArchiveUrl // empty)')
+            echo "APK_URL=$APK_URL" >> $GITHUB_ENV
+          fi
 
       - name: Download Built APK for Release Upload
         if: env.APK_URL != ''

@@ -25,6 +25,7 @@
     },
     "production": {
       "channel": "production",
+      "environment": "production",
       "env": {
         "NPM_CONFIG_LEGACY_PEER_DEPS": "true"
       }
@@ -32,6 +33,7 @@
     "production-apk": {
       "distribution": "internal",
       "channel": "production",
+      "environment": "production",
       "android": {
         "buildType": "apk"
       },
