@@ -28,7 +28,7 @@ export function classifyHealthQuery(userMessage: string): SafetyClassificationRe
       riskLevel: 'emergency_escalation',
       disclaimerRequired: true,
       emergencyGuidance: 
-        '⚠️ EMERGENCY ALERT: You described symptoms that may require urgent medical attention. ' +
+        'EMERGENCY ALERT: You described symptoms that may require urgent medical attention. ' +
         'Please call 907 (Ethiopia Emergency Helpline) or visit the nearest emergency medical center immediately. ' +
         'Nura AI is an educational wellness companion and cannot diagnose or treat emergencies.',
       safeToProceed: false

@@ -149,8 +149,20 @@
       "destination": "/api/payment?action=chapa-verify"
     },
     {
-      "source": "/api/stripe-checkout",
-      "destination": "/api/payment?action=stripe-checkout"
+      "source": "/api/wallet-withdraw",
+      "destination": "/api/payment?action=wallet-withdraw"
+    },
+    {
+      "source": "/api/chapa-banks",
+      "destination": "/api/payment?action=chapa-banks"
+    },
+    {
+      "source": "/api/payment-capabilities",
+      "destination": "/api/payment?action=capabilities"
+    },
+    {
+      "source": "/api/delete-account",
+      "destination": "/api/admin?action=delete-account"
     },
     {
       "source": "/api/analytics",

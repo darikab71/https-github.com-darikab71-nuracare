@@ -36,10 +36,25 @@ export function useSupabaseProfile() {
           .single();
         
         if (data) {
+          const { data: subRow } = await supabase
+            .from('user_subscriptions')
+            .select('plan_id, status, current_period_end')
+            .eq('user_id', user.id)
+            .maybeSingle();
+          const hasActiveSub = Boolean(subRow && subRow.status === 'active' && (!subRow.current_period_end || new Date(subRow.current_period_end) > new Date()));
           const fastingMode = localStorage.getItem(`fastingMode_${user.id}`) || 'None';
           const culturalHeritage = localStorage.getItem(`culturalHeritage_${user.id}`) || 'Global';
           const langPref = localStorage.getItem(`langPref_${user.id}`) || 'English';
-          setProfileState({ ...data, medicalNotes: data.medical_notes, fastingMode, culturalHeritage, langPref });
+          setProfileState({
+            ...data,
+            is_premium: hasActiveSub || Boolean(data.is_premium),
+            subscription_plan: subRow?.plan_id || 'basic',
+            subscription_status: subRow?.status || 'none',
+            medicalNotes: data.medical_notes,
+            fastingMode,
+            culturalHeritage,
+            langPref
+          });
         } else if (error && error.code === 'PGRST116') {
           const { data: newProfile } = await supabase
             .from('profiles')

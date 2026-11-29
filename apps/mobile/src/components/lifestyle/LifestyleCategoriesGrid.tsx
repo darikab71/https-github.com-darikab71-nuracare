@@ -91,12 +91,12 @@ export default function LifestyleCategoriesGrid({
               <View style={styles.metricsRow}>
                 <View style={styles.metricPill}>
                   <Text style={styles.metricPillText}>
-                    {nutritionCat ? nutritionCat.statusLabel : '95g Protein'}
+                    {nutritionCat ? nutritionCat.statusLabel : 'Log protein'}
                   </Text>
                 </View>
                 <View style={styles.metricPill}>
                   <Text style={styles.metricPillText}>
-                    {nutritionCat ? `${nutritionCat.progressPct}% Adherence` : '82% Adherence'}
+                    {nutritionCat ? `${nutritionCat.progressPct}% Adherence` : 'Track adherence'}
                   </Text>
                 </View>
               </View>
@@ -128,7 +128,7 @@ export default function LifestyleCategoriesGrid({
                 </View>
                 <View style={[styles.shiftBadgeHover, { backgroundColor: 'rgba(234, 88, 12, 0.35)', borderColor: 'rgba(253, 186, 116, 0.6)' }]}>
                   <Text style={styles.shiftBadgeTextHover}>
-                    {fitnessCat ? fitnessCat.primaryMetric : '6,482 Steps'}
+                    {fitnessCat ? fitnessCat.primaryMetric : 'Log steps'}
                   </Text>
                 </View>
               </View>
@@ -146,12 +146,12 @@ export default function LifestyleCategoriesGrid({
               <View style={styles.metricsRow}>
                 <View style={styles.metricPill}>
                   <Text style={styles.metricPillText}>
-                    {fitnessCat ? fitnessCat.statusLabel : '4/5 Workouts'}
+                    {fitnessCat ? fitnessCat.statusLabel : 'Log workouts'}
                   </Text>
                 </View>
                 <View style={styles.metricPill}>
                   <Text style={styles.metricPillText}>
-                    {fitnessCat ? `${fitnessCat.progressPct}% of Goal` : '72% of Goal'}
+                    {fitnessCat ? `${fitnessCat.progressPct}% of Goal` : 'Daily goal'}
                   </Text>
                 </View>
               </View>
@@ -206,7 +206,7 @@ export default function LifestyleCategoriesGrid({
                   <ChevronRight size={13} color="#7dd3fc" />
                 </View>
                 <Text style={styles.subTitleLight}>Digital</Text>
-                <Text style={styles.subMetricLight}>{digitalCat?.primaryMetric || '2h 15m'}</Text>
+                <Text style={styles.subMetricLight}>{digitalCat?.primaryMetric || 'Screen time'}</Text>
               </TouchableOpacity>
 
               {/* Mental Wellbeing */}
@@ -222,7 +222,7 @@ export default function LifestyleCategoriesGrid({
                   <ChevronRight size={13} color="#d8b4fe" />
                 </View>
                 <Text style={styles.subTitleLight}>Mental</Text>
-                <Text style={styles.subMetricLight}>{mentalCat?.primaryMetric || 'Calm'}</Text>
+                <Text style={styles.subMetricLight}>{mentalCat?.primaryMetric || 'Check in'}</Text>
               </TouchableOpacity>
 
               {/* Social Wellbeing */}
@@ -238,7 +238,7 @@ export default function LifestyleCategoriesGrid({
                   <ChevronRight size={13} color="#fbcfe8" />
                 </View>
                 <Text style={styles.subTitleLight}>Social</Text>
-                <Text style={styles.subMetricLight}>{socialCat?.primaryMetric || '3 Conns'}</Text>
+                <Text style={styles.subMetricLight}>{socialCat?.primaryMetric || 'Connect'}</Text>
               </TouchableOpacity>
             </View>
           </View>
@@ -268,7 +268,7 @@ export default function LifestyleCategoriesGrid({
                 </View>
                 <View style={[styles.shiftBadgeHover, { backgroundColor: 'rgba(13, 148, 136, 0.35)', borderColor: 'rgba(153, 246, 228, 0.6)' }]}>
                   <Text style={styles.shiftBadgeTextHover}>
-                    {habitsCat ? habitsCat.primaryMetric : '5/6 Habits'}
+                    {habitsCat ? habitsCat.primaryMetric : 'Daily habits'}
                   </Text>
                 </View>
               </View>
@@ -286,12 +286,12 @@ export default function LifestyleCategoriesGrid({
               <View style={styles.metricsRow}>
                 <View style={styles.metricPill}>
                   <Text style={styles.metricPillText}>
-                    {habitsCat ? habitsCat.statusLabel : '🔥 12-day streak'}
+                    {habitsCat ? habitsCat.statusLabel : 'Daily streak'}
                   </Text>
                 </View>
                 <View style={styles.metricPill}>
                   <Text style={styles.metricPillText}>
-                    {habitsCat ? `${habitsCat.progressPct}% consistency` : '83% consistency'}
+                    {habitsCat ? `${habitsCat.progressPct}% consistency` : 'Track habits'}
                   </Text>
                 </View>
               </View>

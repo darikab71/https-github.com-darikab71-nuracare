@@ -7,58 +7,62 @@
 export const NuraTokens = {
   colors: {
     brand: {
-      primary: '#16a34a',       // Emerald 600
-      primaryDark: '#15803d',   // Emerald 700
-      primaryDeep: '#14532d',   // Emerald 900
-      primaryLight: '#dcfce7',  // Emerald 100
-      primaryGlow: 'rgba(22, 163, 74, 0.15)',
+      primary: '#15803d',       // Forest Green 700 (primary actions)
+      primaryDark: '#166534',   // Deep Forest 800
+      primaryDeep: '#14532d',   // Pine Deep 900
+      primaryAccent: '#16a34a', // Emerald 600 (muted accent)
+      primaryLight: '#ecfdf5',  // Mint Wash
+      primaryGlow: 'rgba(21, 128, 61, 0.12)',
       leafAccent: '#10b981',
     },
     neutral: {
-      black: '#0a0f0d',
+      black: '#0b100f',
       dark: '#111827',
       gray800: '#1f2937',
       gray700: '#374151',
       gray600: '#4b5563',
-      gray500: '#6b7280',
-      gray400: '#9ca3af',
-      gray300: '#d1d5db',
-      gray200: '#e5e7eb',
-      gray100: '#f3f4f6',
-      gray50: '#f9fafb',
+      gray500: '#64748b',
+      gray400: '#94a3b8',
+      gray300: '#cbd5e1',
+      gray200: '#e2e8f0',
+      gray100: '#f1f5f9',
+      gray50: '#f8fafc',
+      warmWhite: '#faf9f6',
       white: '#ffffff',
     },
     surface: {
       lightBg: '#f8fafc',
       lightCard: '#ffffff',
-      darkBg: '#0b130e',
-      darkCard: '#131e17',
-      darkElevated: '#1a2920',
+      lightElevated: '#f1f5f9',
+      darkBg: '#0b100f',
+      darkCard: '#111817',
+      darkElevated: '#17201e',
+      darkModal: '#1d2825',
       borderLight: '#e2e8f0',
-      borderDark: '#23382b',
+      borderDark: '#26332f',
     },
     urgency: {
-      low: '#16a34a',
-      mid: '#f59e0b',
+      low: '#15803d',
+      mid: '#d97706',
       high: '#dc2626',
     },
     categories: {
-      nutrition: '#16a34a',
+      nutrition: '#15803d',
       fitness: '#0284c7',
-      sleep: '#6366f1',
-      habits: '#f59e0b',
-      mental: '#ec4899',
-      digital: '#8b5cf6',
-      hydration: '#06b6d4',
+      sleep: '#4f46e5',
+      habits: '#d97706',
+      mental: '#9333ea',
+      digital: '#6d28d9',
+      hydration: '#0891b2',
     },
   },
   radius: {
     xs: 4,
     sm: 8,
-    md: 12,
-    lg: 16,
-    xl: 20,
-    xxl: 28,
+    md: 10,
+    lg: 14,
+    xl: 18,
+    xxl: 24,
     full: 9999,
   },
   spacing: {
@@ -73,30 +77,31 @@ export const NuraTokens = {
   },
   elevation: {
     card: {
-      shadowColor: '#000',
-      shadowOffset: { width: 0, height: 2 },
-      shadowOpacity: 0.05,
-      shadowRadius: 8,
-      elevation: 2,
+      shadowColor: '#0f172a',
+      shadowOffset: { width: 0, height: 1 },
+      shadowOpacity: 0.04,
+      shadowRadius: 4,
+      elevation: 1,
     },
     hover: {
-      shadowColor: '#16a34a',
-      shadowOffset: { width: 0, height: 6 },
-      shadowOpacity: 0.15,
-      shadowRadius: 16,
-      elevation: 4,
+      shadowColor: '#0f172a',
+      shadowOffset: { width: 0, height: 4 },
+      shadowOpacity: 0.08,
+      shadowRadius: 12,
+      elevation: 3,
     },
     modal: {
-      shadowColor: '#000',
+      shadowColor: '#000000',
       shadowOffset: { width: 0, height: 12 },
-      shadowOpacity: 0.25,
-      shadowRadius: 32,
-      elevation: 10,
+      shadowOpacity: 0.2,
+      shadowRadius: 24,
+      elevation: 8,
     },
   },
   typography: {
     fontFamilies: {
       sans: 'Inter, system-ui, -apple-system, sans-serif',
+      display: 'Outfit, Inter, system-ui, sans-serif',
       serif: 'Georgia, Cambria, serif',
     },
     sizes: {
@@ -108,6 +113,17 @@ export const NuraTokens = {
       xl: 20,
       xxl: 24,
       display: 32,
+    },
+    weights: {
+      regular: '400',
+      medium: '500',
+      semibold: '600',
+      bold: '700',
+    },
+    lineHeights: {
+      tight: 1.2,
+      normal: 1.5,
+      relaxed: 1.65,
     },
   },
   breakpoints: {

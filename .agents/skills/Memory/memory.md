@@ -5040,3 +5040,42 @@ make the app file and also the downlaodble apk in the site so they can dwonlaode
   4. Note on native APK rebuild: `eas update:configure` / `eas build` still requires `z01a` Expo account authorization (`EXPO_TOKEN` in GitHub Actions or `eas login` as `z01a`) to compile and replace `apps/web/public/nuracare.apk` with the new native binary containing `expo-updates`.
 
 ---
+
+
+#### Turn 278 (November 29, 2026 - Current Turn)
+##### 👤 User Prompt:
+```text
+continue
+```
+
+##### 🤖 Agent Response:
+- **Verified Automated OTA Pipeline & Live Release Endpoints:**
+  1. Confirmed GitHub Actions workflow `Publish Mobile OTA Update` (run `46244509414`) completed with `status: completed` and `conclusion: success` (`2026-11-29T08:54:16Z`). Verified via `eas channel:view production --json` that OTA update `01a22683-1c20-72fa-9fa1-03edf77939f6` (commit `5be62b7`, runtime `1.0.13`, `android`, `production` environment) is live on the `production` channel.
+  2. Verified `NuraCare-v1.0.13.apk` (`116,261,822` bytes) finished uploading to GitHub Release `v1.0.13` (`462207909`), while `task-3968` continues uploading the companion `nuracare.apk` asset.
+  3. Verified live `https://nuracare.pro.et` endpoints:
+     - `/api/download` returns `302` → `https://github.com/markova-technologies/nuracare/releases/download/v1.0.13/NuraCare-v1.0.13.apk` (CDN HEAD returns `200 OK`, `Content-Length: 116261822`).
+     - `/api/version` returns `200 OK` (`appVersion: "1.0.13"`, `sizeBytes: 116261822`, `source: "github-releases-live"`).
+     - `/download`, `/nuracare.apk`, `/NuraCare-v1.0.13.apk` all return `307` → `/api/download`.
+- **Started Production-Channel APK Build & Improved CI Config:**
+  1. Triggered EAS `production-apk` build `faa2ef6b-b9f7-4da6-a00d-1e117988d199` (`channel: production`, `v1.0.13` / `versionCode: 16`), currently `IN_PROGRESS` on EAS Build.
+  2. Verified `production` and `preview` EAS environments have matching `EXPO_PUBLIC_API_URL`, `EXPO_PUBLIC_SUPABASE_ANON_KEY`, and `EXPO_PUBLIC_SUPABASE_URL` values.
+  3. Updated [eas.json](file:///c:/Users/darik/Downloads/nuracare-v2/apps/mobile/eas.json) (`"environment": "production"` for `production` and `production-apk` profiles) and [auto_app_update.yml](file:///c:/Users/darik/Downloads/nuracare-v2/.github/workflows/auto_app_update.yml) (added optional `apk_url` `workflow_dispatch` input); committed and pushed `40c7f57` to `markova/main` and `origin/main`.
+- **Checks Verified:**
+  - `node --test tests/challenge_payment_system.test.mjs`: 6/6 passing.
+  - `npx tsc -p apps/mobile/tsconfig.json --noEmit`: 0 errors.
+  - `apps/web` `npm run build`: 0 errors (`26.07s`).
+- Waiting on background timer/upload (`task-3968` and EAS build `faa2ef6b-b9f7-4da6-a00d-1e117988d199`) to swap the production-channel APK onto Release `v1.0.13`.
+
+---
+
+---
+### Turn 279 — 2026-11-29T13:01+03:00
+- **Action:** Verified production-channel APK download (`NuraCare-v1.0.13-production.apk`, `116,263,434` bytes), deleted preview-channel APK asset from GitHub Release `v1.0.13` (`462207909`), and uploaded production-channel APK as `NuraCare-v1.0.13.apk` (Asset ID `807851364`).
+- **Cancelled duplicate alias upload:** Cancelled `nuracare.apk` upload per user feedback since `NuraCare-v1.0.13.apk` is already live and `/api/download` redirects to it.
+- **Copied local web copy:** Copied `NuraCare-v1.0.13-production.apk` to `apps/web/public/nuracare.apk`.
+- **Verified live endpoints & CI:**
+  - `GET https://nuracare.pro.et/api/download` → `302` redirect to `NuraCare-v1.0.13.apk`
+  - `GET https://nuracare.pro.et/api/version` → `200 OK`, `appVersion: "1.0.13"`, `sizeBytes: 116263434`
+  - GitHub CDN `HEAD` → `200 OK`, `Content-Length: 116263434`
+  - GitHub Actions `Publish Mobile OTA Update` (`46244509414`) → `success`
+- **Remaining manual steps:** Apply Supabase migration `007_challenge_payment_system.sql` and set Vercel env vars (`CHAPA_SECRET_KEY`, `CHAPA_WEBHOOK_SECRET`, `SUPABASE_SERVICE_ROLE_KEY`).

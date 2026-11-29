@@ -52,7 +52,7 @@ export async function checkForAppUpdates(showUpToDateAlert = false): Promise<Ver
 
     if (!hasUpdate || (isAlreadyOnVersion && !isForced)) {
       if (showUpToDateAlert) {
-        Alert.alert('✅ Up to Date', `You have the latest NuraCare (v${currentVersion}).`);
+        Alert.alert('Up to Date', `You have the latest NuraCare (v${currentVersion}).`);
       }
       return remote;
     }
@@ -68,8 +68,8 @@ export async function checkForAppUpdates(showUpToDateAlert = false): Promise<Ver
     const noteLines = notes.split('\n').filter(Boolean).map(l => l.trim()).join('\n');
 
     const title = isForced
-      ? '⚠️ Update Required'
-      : `🚀 NuraCare v${remote.appVersion} Available`;
+      ? 'Update Required'
+      : `NuraCare v${remote.appVersion} Available`;
 
     const message = isForced
       ? `This version of NuraCare is no longer supported.\n\nPlease update to continue using the app.\n\n${noteLines}`

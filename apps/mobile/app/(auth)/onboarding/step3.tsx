@@ -94,7 +94,7 @@ export default function OnboardingStep3() {
                 <Upload size={24} color={theme.accent} />
               </View>
               <Text style={[styles.uploadTitle, { color: theme.textPrimary }]}>
-                {fileAttached ? 'File Attached ✓' : 'Tap to Upload Document'}
+                {fileAttached ? 'File Attached' : 'Tap to Upload Document'}
               </Text>
               <Text style={[styles.uploadSubtitle, { color: theme.textSecondary }]}>
                 {fileAttached ? fileAttached : 'PDF, JPG, PNG up to 10MB'}

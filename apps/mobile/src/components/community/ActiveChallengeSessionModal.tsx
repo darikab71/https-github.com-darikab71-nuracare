@@ -70,7 +70,7 @@ export default function ActiveChallengeSessionModal({
           challenge.objectives?.[0]?.id || 'obj_1',
           challenge.verificationType || 'camera',
           targetReps,
-          'user_me'
+          'active_participant'
         )
         .then((newSession) => {
           setSession(newSession);
@@ -158,7 +158,7 @@ export default function ActiveChallengeSessionModal({
     setIsActive(false);
 
     challengeEngine.completeSession(session.id, validReps).then(() => {
-      challengeEngine.creditRewards('user_me', 60, 150);
+      // Session recorded; authoritative rewards are settled on challenge completion by the backend.
 
       const completedSession: LiveChallengeSession = {
         ...session,

@@ -72,45 +72,9 @@ function renderSVG(type, id) {
   }
 }
 
-export default function FloatingLeaves({ count = 10 }) {
-  const elements = useMemo(() => (
-    Array.from({ length: count }).map((_, i) => {
-      const type = svgTypes[i % svgTypes.length];
-      const isWide = type === 'pill';
-      const size = Math.random() * 18 + 14;
-      return {
-        id: `el-${i}`,
-        type,
-        width: isWide ? size * 2 : size,
-        height: size,
-        left: (i / count) * 100 + Math.random() * 10,
-        duration: Math.random() * 14 + 18,
-        delay: -(Math.random() * 20),
-        rotationX: Math.random() * 360,
-      };
-    })
-  ), [count]);
-
-  return (
-    <div className="leaf-container">
-      {elements.map((el) => (
-        <div
-          key={el.id}
-          className="animated-leaf"
-          style={{
-            width: `${el.width}px`,
-            height: `${el.height}px`,
-            left: `${el.left}vw`,
-            animationDuration: `${el.duration}s`,
-            animationDelay: `${el.delay}s`,
-            '--startX': `${el.rotationX}deg`,
-          }}
-        >
-          {renderSVG(el.type, el.id)}
-        </div>
-      ))}
-    </div>
-  );
+// Restrained static botanical brand mark helpers — no floating decorative animations over UI
+export default function FloatingLeaves() {
+  return null;
 }
 
 // Named exports for use inside cards

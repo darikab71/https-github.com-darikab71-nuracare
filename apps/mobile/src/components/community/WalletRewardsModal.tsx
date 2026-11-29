@@ -31,7 +31,7 @@ import {
 import { useTheme } from '../../context/ThemeContext';
 import { WalletAccount, WalletTransaction } from '../../types/communityTypes';
 import { challengeEngine } from '../../services/challenge/challengeEngine';
-import { paymentGateway } from '../../services/payment/paymentGateway';
+import { paymentGateway, ChapaBank, PaymentCapabilities } from '../../services/payment/paymentGateway';
 
 interface WalletRewardsModalProps {
   visible: boolean;
@@ -40,15 +40,15 @@ interface WalletRewardsModalProps {
   onWalletUpdated?: (wallet: WalletAccount) => void;
 }
 
-const DEFAULT_WALLET: WalletAccount = {
-  userId: 'user_me',
+const EMPTY_WALLET: WalletAccount = {
+  userId: '',
   currency: 'ETB',
-  withdrawableBalance: 420.0,
-  challengeWinnings: 350.0,
-  creatorRewards: 70.0,
-  pendingRewards: 100.0,
-  nuraPoints: 850,
-  xp: 1240,
+  withdrawableBalance: 0,
+  challengeWinnings: 0,
+  creatorRewards: 0,
+  pendingRewards: 0,
+  nuraPoints: 0,
+  xp: 0,
   updatedAt: new Date().toISOString(),
 };
 
@@ -59,68 +59,41 @@ export default function WalletRewardsModal({
   onWalletUpdated,
 }: WalletRewardsModalProps) {
   const { theme, isDark } = useTheme();
-  const [wallet, setWallet] = useState<WalletAccount>(() => {
-    return challengeEngine.getWallet('user_me') || DEFAULT_WALLET;
-  });
+  const [wallet, setWallet] = useState<WalletAccount>(EMPTY_WALLET);
   const [transactions, setTransactions] = useState<WalletTransaction[]>([]);
   const [selectedTab, setSelectedTab] = useState<'balance' | 'deposit' | 'withdraw' | 'ledger' | 'rules'>('balance');
 
-  // Interactive Form States
+  // Interactive Form States (Chapa-only)
   const [depositAmount, setDepositAmount] = useState('100');
-  const [depositMethod, setDepositMethod] = useState<'Telebirr' | 'CBE Birr'>('Telebirr');
-  const [depositPhone, setDepositPhone] = useState('0911234567');
 
   const [withdrawAmount, setWithdrawAmount] = useState('100');
-  const [withdrawMethod, setWithdrawMethod] = useState<'Telebirr' | 'CBE Birr'>('Telebirr');
-  const [withdrawPhone, setWithdrawPhone] = useState('0911234567');
+  const [bankCode, setBankCode] = useState('');
+  const [bankName, setBankName] = useState('');
+  const [accountNumber, setAccountNumber] = useState('');
+  const [accountName, setAccountName] = useState('');
 
   const [feedback, setFeedback] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
   const [isDepositing, setIsDepositing] = useState(false);
+  const [isWithdrawing, setIsWithdrawing] = useState(false);
+  const [banks, setBanks] = useState<ChapaBank[]>([]);
+  const [capabilities, setCapabilities] = useState<PaymentCapabilities | null>(null);
 
   useEffect(() => {
     if (visible) {
-      const currentWallet = challengeEngine.getWallet('user_me') || DEFAULT_WALLET;
-      setWallet(currentWallet);
       setSelectedTab('balance');
-
-      setTransactions([
-        {
-          id: 'tx_1',
-          userId: 'user_me',
-          type: 'payout',
-          amount: 280.00,
-          currency: 'ETB',
-          status: 'completed',
-          challengeId: 'ch_squats_1',
-          referenceId: 'ref_payout_1',
-          notes: '100 Squats Morning War - Verified finisher payout (88% prize pool share)',
-          createdAt: '2026-10-02T08:30:00Z',
-        },
-        {
-          id: 'tx_2',
-          userId: 'user_me',
-          type: 'creator_reward',
-          amount: 70.00,
-          currency: 'ETB',
-          status: 'completed',
-          challengeId: 'ch_run_5k',
-          referenceId: 'ref_creator_1',
-          notes: 'Daily 5km Hydration Run - 2% Creator Royalty reward',
-          createdAt: '2026-09-30T17:15:00Z',
-        },
-        {
-          id: 'tx_3',
-          userId: 'user_me',
-          type: 'entry_fee',
-          amount: -100.00,
-          currency: 'ETB',
-          status: 'completed',
-          challengeId: 'ch_squats_1',
-          referenceId: 'ref_entry_1',
-          notes: '100 Squats Morning War - Entry stake reserved in escrow',
-          createdAt: '2026-09-25T06:00:00Z',
-        },
-      ]);
+      setFeedback(null);
+      paymentGateway.syncWallet().then((synced) => {
+        if (synced) {
+          setWallet(synced);
+        } else {
+          setWallet(EMPTY_WALLET);
+        }
+      });
+      paymentGateway.getTransactionHistory().then((txns) => {
+        setTransactions(txns || []);
+      });
+      paymentGateway.getCapabilities().then((caps) => setCapabilities(caps));
+      paymentGateway.getSupportedBanks().then((bankList) => setBanks(bankList || []));
     }
   }, [visible]);
 
@@ -178,7 +151,7 @@ export default function WalletRewardsModal({
         setSelectedTab('balance');
         setFeedback({
           type: 'success',
-          message: `✅ Verified deposit of ${amt.toFixed(2)} ETB credited to your Challenge Wallet!`
+          message: `Verified deposit of ${amt.toFixed(2)} ETB credited to your Challenge Wallet.`
         });
         setTimeout(() => setFeedback(null), 5000);
       } else {
@@ -196,53 +169,59 @@ export default function WalletRewardsModal({
     }
   };
 
-  const executeWithdrawal = () => {
+  const executeWithdrawal = async () => {
     const amt = parseFloat(withdrawAmount);
-    if (isNaN(amt) || amt <= 0) {
-      setFeedback({ type: 'error', message: 'Please enter a valid withdrawal amount greater than 0 ETB.' });
+    if (isNaN(amt) || amt < 50) {
+      setFeedback({ type: 'error', message: 'Minimum withdrawal amount is 50 ETB.' });
       return;
     }
 
-    const currentWallet = wallet || challengeEngine.getWallet('user_me') || DEFAULT_WALLET;
-
-    if (amt > currentWallet.withdrawableBalance) {
+    if (amt > (wallet?.withdrawableBalance || 0)) {
       setFeedback({
         type: 'error',
-        message: `Cannot withdraw ${amt.toFixed(2)} ETB. Available balance is ${currentWallet.withdrawableBalance.toFixed(2)} ETB.`,
+        message: `Cannot withdraw ${amt.toFixed(2)} ETB. Available balance is ${(wallet?.withdrawableBalance || 0).toFixed(2)} ETB.`,
       });
       return;
     }
 
-    const newBalance = currentWallet.withdrawableBalance - amt;
-    const updatedWallet: WalletAccount = {
-      ...currentWallet,
-      withdrawableBalance: newBalance,
-      updatedAt: new Date().toISOString(),
-    };
+    if (!bankCode.trim() || !accountNumber.trim() || !accountName.trim()) {
+      setFeedback({ type: 'error', message: 'Please provide beneficiary bank code, account number, and account holder name.' });
+      return;
+    }
 
-    const newTx: WalletTransaction = {
-      id: `tx_${Date.now()}`,
-      userId: currentWallet.userId || 'user_me',
-      type: 'withdrawal',
-      amount: -amt,
-      currency: 'ETB',
-      status: 'completed',
-      referenceId: `ref_wth_${Date.now()}`,
-      notes: `Withdrawal to ${withdrawMethod} (${withdrawPhone || 'Direct'})`,
-      createdAt: new Date().toISOString(),
-    };
+    setIsWithdrawing(true);
+    setFeedback({ type: 'success', message: 'Submitting withdrawal request to Chapa Transfers...' });
 
-    setWallet(updatedWallet);
-    setTransactions((prev) => [newTx, ...prev]);
-    challengeEngine.saveWallet(updatedWallet);
-    if (onWalletUpdated) onWalletUpdated(updatedWallet);
-
-    setSelectedTab('balance');
-    setFeedback({
-      type: 'success',
-      message: `Withdrawal of ${amt.toFixed(2)} ETB to ${withdrawMethod} processed successfully!`,
+    const res = await paymentGateway.requestWithdrawal({
+      amount: amt,
+      bankCode: bankCode.trim(),
+      bankName: bankName.trim() || bankCode.trim(),
+      accountNumber: accountNumber.trim(),
+      accountName: accountName.trim(),
     });
-    setTimeout(() => setFeedback(null), 4500);
+
+    setIsWithdrawing(false);
+
+    if (res.success) {
+      const synced = await paymentGateway.syncWallet();
+      if (synced) {
+        setWallet(synced);
+        if (onWalletUpdated) onWalletUpdated(synced);
+      }
+      const txns = await paymentGateway.getTransactionHistory();
+      setTransactions(txns || []);
+      setSelectedTab('balance');
+      setFeedback({
+        type: 'success',
+        message: `Withdrawal request (${res.reference}) submitted and is ${res.status || 'processing'}.`,
+      });
+      setTimeout(() => setFeedback(null), 5000);
+    } else {
+      setFeedback({
+        type: 'error',
+        message: res.error || 'Outward bank withdrawals are not currently enabled.',
+      });
+    }
   };
 
   return (
@@ -422,72 +401,19 @@ export default function WalletRewardsModal({
                 <View style={{ flex: 1 }}>
                   <Text style={[styles.actionSheetTitle, { color: theme.textPrimary }]}>Top Up Staking Balance</Text>
                   <Text style={[styles.actionSheetSubtitle, { color: theme.textSecondary }]}>
-                    Instant deposit via Telebirr or CBE Birr
+                    Secure deposit via Chapa Hosted Checkout
                   </Text>
                 </View>
               </View>
 
-              {/* Method Selector */}
-              <Text style={[styles.sheetSectionLabel, { color: theme.textPrimary }]}>Select Payment Gateway</Text>
-              <View style={styles.methodRow}>
-                <TouchableOpacity
-                  style={[
-                    styles.methodCard,
-                    { backgroundColor: isDark ? '#1e293b' : '#f8fafc', borderColor: theme.borderSubtle },
-                    depositMethod === 'Telebirr' && { borderColor: '#0284c7', backgroundColor: 'rgba(2, 132, 199, 0.12)' },
-                  ]}
-                  onPress={() => setDepositMethod('Telebirr')}
-                  activeOpacity={0.85}
-                >
-                  <Smartphone size={22} color={depositMethod === 'Telebirr' ? '#0284c7' : '#64748b'} />
-                  <Text
-                    style={[
-                      styles.methodTitle,
-                      { color: depositMethod === 'Telebirr' ? '#0284c7' : theme.textPrimary },
-                    ]}
-                  >
-                    Telebirr
-                  </Text>
-                  <Text style={styles.methodBadge}>0% Fee • Instant</Text>
-                </TouchableOpacity>
-
-                <TouchableOpacity
-                  style={[
-                    styles.methodCard,
-                    { backgroundColor: isDark ? '#1e293b' : '#f8fafc', borderColor: theme.borderSubtle },
-                    depositMethod === 'CBE Birr' && { borderColor: '#b45309', backgroundColor: 'rgba(180, 83, 9, 0.12)' },
-                  ]}
-                  onPress={() => setDepositMethod('CBE Birr')}
-                  activeOpacity={0.85}
-                >
-                  <Building2 size={22} color={depositMethod === 'CBE Birr' ? '#b45309' : '#64748b'} />
-                  <Text
-                    style={[
-                      styles.methodTitle,
-                      { color: depositMethod === 'CBE Birr' ? '#b45309' : theme.textPrimary },
-                    ]}
-                  >
-                    CBE Birr
-                  </Text>
-                  <Text style={styles.methodBadge}>0% Fee • Instant</Text>
-                </TouchableOpacity>
+              <View style={[styles.securityNotice, { backgroundColor: isDark ? '#1e293b' : '#f0fdf4', borderColor: '#bbf7d0', marginBottom: 14, alignItems: 'center' }]}>
+                <ShieldCheck size={18} color="#16a34a" />
+                <Text style={{ flex: 1, marginLeft: 10, fontSize: 12, color: theme.textSecondary }}>
+                  {capabilities && !capabilities.paymentsAvailable
+                    ? 'Chapa checkout is pending merchant compliance activation.'
+                    : 'Chapa Hosted Checkout processes all deposits. Your wallet balance updates only after server-side verification.'}
+                </Text>
               </View>
-
-              {/* Account / Phone */}
-              <Text style={[styles.sheetSectionLabel, { color: theme.textPrimary }]}>
-                {depositMethod} Phone Number
-              </Text>
-              <TextInput
-                style={[
-                  styles.sheetInput,
-                  { backgroundColor: isDark ? '#1e293b' : '#f8fafc', color: theme.textPrimary, borderColor: theme.borderSubtle },
-                ]}
-                value={depositPhone}
-                onChangeText={setDepositPhone}
-                placeholder="09XXXXXXXX"
-                placeholderTextColor="#94a3b8"
-                keyboardType="phone-pad"
-              />
 
               {/* Amount presets */}
               <Text style={[styles.sheetSectionLabel, { color: theme.textPrimary }]}>Quick Amount (ETB)</Text>
@@ -569,66 +495,95 @@ export default function WalletRewardsModal({
                 </View>
               </View>
 
-              {/* Method Selector */}
-              <Text style={[styles.sheetSectionLabel, { color: theme.textPrimary }]}>Payout Destination</Text>
-              <View style={styles.methodRow}>
-                <TouchableOpacity
-                  style={[
-                    styles.methodCard,
-                    { backgroundColor: isDark ? '#1e293b' : '#f8fafc', borderColor: theme.borderSubtle },
-                    withdrawMethod === 'Telebirr' && { borderColor: '#0284c7', backgroundColor: 'rgba(2, 132, 199, 0.12)' },
-                  ]}
-                  onPress={() => setWithdrawMethod('Telebirr')}
-                  activeOpacity={0.85}
-                >
-                  <Smartphone size={22} color={withdrawMethod === 'Telebirr' ? '#0284c7' : '#64748b'} />
-                  <Text
-                    style={[
-                      styles.methodTitle,
-                      { color: withdrawMethod === 'Telebirr' ? '#0284c7' : theme.textPrimary },
-                    ]}
-                  >
-                    Telebirr
+              {capabilities && !capabilities.transfersEnabled && (
+                <View style={[styles.securityNotice, { backgroundColor: isDark ? '#78350f25' : '#fffbeb', borderColor: '#f59e0b', marginBottom: 14, alignItems: 'center' }]}>
+                  <AlertCircle size={18} color="#d97706" />
+                  <Text style={{ flex: 1, marginLeft: 10, fontSize: 12, color: theme.textSecondary }}>
+                    Outward Chapa Transfers are not yet enabled on this merchant account. Requests cannot settle until merchant transfers are approved.
                   </Text>
-                  <Text style={styles.methodBadge}>Direct Transfer</Text>
-                </TouchableOpacity>
+                </View>
+              )}
 
-                <TouchableOpacity
-                  style={[
-                    styles.methodCard,
-                    { backgroundColor: isDark ? '#1e293b' : '#f8fafc', borderColor: theme.borderSubtle },
-                    withdrawMethod === 'CBE Birr' && { borderColor: '#b45309', backgroundColor: 'rgba(180, 83, 9, 0.12)' },
-                  ]}
-                  onPress={() => setWithdrawMethod('CBE Birr')}
-                  activeOpacity={0.85}
-                >
-                  <Building2 size={22} color={withdrawMethod === 'CBE Birr' ? '#b45309' : '#64748b'} />
-                  <Text
-                    style={[
-                      styles.methodTitle,
-                      { color: withdrawMethod === 'CBE Birr' ? '#b45309' : theme.textPrimary },
-                    ]}
-                  >
-                    CBE Birr
-                  </Text>
-                  <Text style={styles.methodBadge}>Direct Transfer</Text>
-                </TouchableOpacity>
-              </View>
+              {banks.length > 0 && (
+                <>
+                  <Text style={[styles.sheetSectionLabel, { color: theme.textPrimary }]}>Select Chapa Bank / Wallet</Text>
+                  <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: 10 }}>
+                    <View style={{ flexDirection: 'row', gap: 8 }}>
+                      {banks.slice(0, 20).map((b) => {
+                        const code = String(b.id);
+                        const selected = bankCode === code;
+                        return (
+                          <TouchableOpacity
+                            key={code}
+                            style={[
+                              styles.presetChip,
+                              { backgroundColor: isDark ? '#1e293b' : '#f8fafc', borderColor: theme.borderSubtle },
+                              selected && styles.presetChipActive,
+                            ]}
+                            onPress={() => {
+                              setBankCode(code);
+                              setBankName(b.name || code);
+                            }}
+                          >
+                            <Text style={[styles.presetChipText, { color: selected ? '#ffffff' : theme.textSecondary }]}>
+                              {b.name}
+                            </Text>
+                          </TouchableOpacity>
+                        );
+                      })}
+                    </View>
+                  </ScrollView>
+                </>
+              )}
 
-              {/* Account / Phone */}
-              <Text style={[styles.sheetSectionLabel, { color: theme.textPrimary }]}>
-                {withdrawMethod} Account / Phone
-              </Text>
+              {/* Beneficiary Bank Details (Chapa Transfers) */}
+              <Text style={[styles.sheetSectionLabel, { color: theme.textPrimary }]}>Bank Code (Chapa)</Text>
               <TextInput
                 style={[
                   styles.sheetInput,
                   { backgroundColor: isDark ? '#1e293b' : '#f8fafc', color: theme.textPrimary, borderColor: theme.borderSubtle },
                 ]}
-                value={withdrawPhone}
-                onChangeText={setWithdrawPhone}
-                placeholder="09XXXXXXXX"
+                value={bankCode}
+                onChangeText={setBankCode}
+                placeholder="e.g. 946 (CBE) or Chapa bank code"
                 placeholderTextColor="#94a3b8"
-                keyboardType="phone-pad"
+              />
+
+              <Text style={[styles.sheetSectionLabel, { color: theme.textPrimary }]}>Bank Name</Text>
+              <TextInput
+                style={[
+                  styles.sheetInput,
+                  { backgroundColor: isDark ? '#1e293b' : '#f8fafc', color: theme.textPrimary, borderColor: theme.borderSubtle },
+                ]}
+                value={bankName}
+                onChangeText={setBankName}
+                placeholder="e.g. Commercial Bank of Ethiopia"
+                placeholderTextColor="#94a3b8"
+              />
+
+              <Text style={[styles.sheetSectionLabel, { color: theme.textPrimary }]}>Account Number</Text>
+              <TextInput
+                style={[
+                  styles.sheetInput,
+                  { backgroundColor: isDark ? '#1e293b' : '#f8fafc', color: theme.textPrimary, borderColor: theme.borderSubtle },
+                ]}
+                value={accountNumber}
+                onChangeText={setAccountNumber}
+                placeholder="Enter beneficiary account number"
+                placeholderTextColor="#94a3b8"
+                keyboardType="numeric"
+              />
+
+              <Text style={[styles.sheetSectionLabel, { color: theme.textPrimary }]}>Account Holder Name</Text>
+              <TextInput
+                style={[
+                  styles.sheetInput,
+                  { backgroundColor: isDark ? '#1e293b' : '#f8fafc', color: theme.textPrimary, borderColor: theme.borderSubtle },
+                ]}
+                value={accountName}
+                onChangeText={setAccountName}
+                placeholder="Full name on bank account"
+                placeholderTextColor="#94a3b8"
               />
 
               {/* Quick percentage shortcuts */}
@@ -676,13 +631,14 @@ export default function WalletRewardsModal({
               {/* Action Buttons */}
               <View style={styles.actionCardBtns}>
                 <TouchableOpacity
-                  style={[styles.sheetConfirmBtn, { backgroundColor: '#2563eb' }]}
+                  style={[styles.sheetConfirmBtn, { backgroundColor: '#14532d', opacity: isWithdrawing ? 0.7 : 1 }]}
                   onPress={executeWithdrawal}
+                  disabled={isWithdrawing}
                   activeOpacity={0.85}
                 >
                   <ArrowUpRight size={18} color="#ffffff" />
                   <Text style={styles.sheetConfirmBtnText}>
-                    Withdraw {withdrawAmount ? `${parseFloat(withdrawAmount) || 0} ETB` : ''} to {withdrawMethod}
+                    {isWithdrawing ? 'Submitting Request...' : `Request Withdrawal (${withdrawAmount ? `${parseFloat(withdrawAmount) || 0} ETB` : '0 ETB'})`}
                   </Text>
                 </TouchableOpacity>
 

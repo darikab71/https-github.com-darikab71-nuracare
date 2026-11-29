@@ -1,21 +1,42 @@
-import React from 'react';
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity } from 'react-native';
+import React, { useState } from 'react';
+import { View, Text, StyleSheet, ScrollView, TouchableOpacity, ActivityIndicator } from 'react-native';
 import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../src/context/ThemeContext';
-import * as WebBrowser from 'expo-web-browser';
-import { Check, Star, X, ShieldCheck } from 'lucide-react-native';
-
-const CHAPA_URL = 'https://checkout.chapa.co/checkout/payment/1234567890';
-const STRIPE_URL = 'https://buy.stripe.com/test_1234567890';
+import { Check, Star, X, ShieldCheck, AlertCircle } from 'lucide-react-native';
+import { paymentGateway } from '../src/services/payment/paymentGateway';
 
 export default function SubscriptionModal() {
   const insets = useSafeAreaInsets();
   const { theme, isDark } = useTheme();
+  const [loading, setLoading] = useState(false);
+  const [statusMessage, setStatusMessage] = useState<{ type: 'error' | 'info' | 'success'; text: string } | null>(null);
 
-  const handleSubscribe = async (provider: 'chapa' | 'stripe') => {
-    const url = provider === 'chapa' ? CHAPA_URL : STRIPE_URL;
-    await WebBrowser.openBrowserAsync(url);
+  const handleSubscribe = async () => {
+    setLoading(true);
+    setStatusMessage({ type: 'info', text: 'Initializing Chapa secure checkout...' });
+    try {
+      const init = await paymentGateway.initiateSubscriptionCheckout('premium');
+      if (!init.success || !init.checkoutUrl) {
+        setStatusMessage({ type: 'error', text: init.error || 'Unable to start Chapa checkout. Please sign in first.' });
+        setLoading(false);
+        return;
+      }
+
+      await paymentGateway.openHostedCheckout(init.checkoutUrl);
+      setStatusMessage({ type: 'info', text: 'Verifying payment with NuraCare server...' });
+
+      const poll = await paymentGateway.pollPaymentStatus(init.merchantReference || '');
+      if (poll.success) {
+        setStatusMessage({ type: 'success', text: 'Subscription activated! Your Premium plan is now active.' });
+      } else {
+        setStatusMessage({ type: 'error', text: poll.error || 'Payment verification is pending or cancelled.' });
+      }
+    } catch (err: any) {
+      setStatusMessage({ type: 'error', text: err.message || 'Subscription checkout failed' });
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (
@@ -41,20 +62,20 @@ export default function SubscriptionModal() {
       </View>
 
       <View style={styles.hero}>
-        <Star size={48} color="#f59e0b" fill="#f59e0b" />
-        <Text style={[styles.heroTitle, { color: theme.textPrimary }]}>Upgrade to Premium</Text>
+        <Star size={44} color="#15803d" fill="#15803d" />
+        <Text style={[styles.heroTitle, { color: theme.textPrimary }]}>NuraCare Premium</Text>
         <Text style={[styles.heroSubtitle, { color: theme.textSecondary }]}>
-          Unlock the full potential of your AI Health Companion
+          Extended health history, priority triage support, and personalized wellness analytics
         </Text>
       </View>
 
       <View style={styles.features}>
         {[
-          'Unlimited AI Medical Consultations',
-          'Priority Doctor Appointments',
-          'Advanced Biometric Analytics',
-          'Custom Lifestyle & Diet Coaching',
-          'Family Health Sharing'
+          'Unlimited Nura health guidance',
+          'Full encrypted health timeline & records',
+          'Structured fasting & nutrition coaching',
+          'Wearable sync & recovery analytics',
+          'Priority support'
         ].map((feat, idx) => (
           <View key={idx} style={styles.featRow}>
             <Check size={20} color="#16a34a" />
@@ -72,33 +93,35 @@ export default function SubscriptionModal() {
           },
         ]}
       >
-        <Text style={[styles.planName, { color: theme.accent }]}>Nura Premium</Text>
+        <Text style={[styles.planName, { color: theme.accent }]}>NuraCare Premium</Text>
         <Text style={[styles.planPrice, { color: theme.textPrimary }]}>
-          $9.99<Text style={[styles.planPeriod, { color: theme.textSecondary }]}> / month</Text>
+          300 ETB<Text style={[styles.planPeriod, { color: theme.textSecondary }]}> / month</Text>
         </Text>
         <Text style={[styles.planDesc, { color: theme.textSecondary }]}>
-          Everything you need to take control of your health.
+          Verified server-side via Chapa hosted checkout.
         </Text>
       </View>
 
-      <Text style={[styles.paymentTitle, { color: theme.textPrimary }]}>Choose Payment Method</Text>
+      {statusMessage && (
+        <View style={{
+          flexDirection: 'row', alignItems: 'center', gap: 10, padding: 12, borderRadius: 12, marginBottom: 16,
+          backgroundColor: statusMessage.type === 'error' ? '#fef2f2' : statusMessage.type === 'success' ? '#f0fdf4' : theme.surfaceElevated,
+          borderWidth: 1,
+          borderColor: statusMessage.type === 'error' ? '#fca5a5' : statusMessage.type === 'success' ? '#86efac' : theme.borderSubtle,
+        }}>
+          <AlertCircle size={18} color={statusMessage.type === 'error' ? '#dc2626' : '#16a34a'} />
+          <Text style={{ flex: 1, fontSize: 13, color: theme.textPrimary }}>{statusMessage.text}</Text>
+        </View>
+      )}
 
       <TouchableOpacity
-        style={[styles.payBtn, { backgroundColor: '#16a34a' }]}
-        onPress={() => handleSubscribe('stripe')}
+        style={[styles.payBtn, { backgroundColor: '#14532d', opacity: loading ? 0.7 : 1 }]}
+        onPress={handleSubscribe}
+        disabled={loading}
         activeOpacity={0.85}
       >
-        <ShieldCheck size={20} color="#ffffff" />
-        <Text style={styles.payBtnText}>Pay with Card (Stripe)</Text>
-      </TouchableOpacity>
-      
-      <TouchableOpacity
-        style={[styles.payBtn, { backgroundColor: '#0ea5e9' }]}
-        onPress={() => handleSubscribe('chapa')}
-        activeOpacity={0.85}
-      >
-        <ShieldCheck size={20} color="#ffffff" />
-        <Text style={styles.payBtnText}>Pay with Telebirr / Local (Chapa)</Text>
+        {loading ? <ActivityIndicator color="#ffffff" size="small" /> : <ShieldCheck size={20} color="#ffffff" />}
+        <Text style={styles.payBtnText}>{loading ? 'Connecting to Chapa...' : 'Continue with Chapa (300 ETB)'}</Text>
       </TouchableOpacity>
 
       <Text style={[styles.disclaimer, { color: theme.textTertiary }]}>

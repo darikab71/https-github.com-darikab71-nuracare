@@ -6,49 +6,17 @@ import ChallengesSection from '@/components/community/ChallengesSection';
 
 const INITIAL_POSTS = [
   {
-    id: 'post-video-1',
-    type: 'video_demo',
-    author: 'Coach Dawit (Athletic Specialist)',
-    authorBadge: 'Trainer',
-    avatarColor: '#ea580c',
-    timeAgo: '45m ago',
-    title: 'Squat Depth & Core Bracing Tutorial (Video)',
-    content: 'Quick 45-second demonstration on maintaining neutral spine and glute activation out of the bottom position. Notice the foot torque against the floor before descending.',
-    videoUrl: 'https://example.com/squat-demo.mp4',
-    videoPoster: '/hero.png',
-    videoDuration: '0:45',
-    likes: 68,
-    comments: 19,
-    userLiked: true,
-  },
-  {
     id: 'post-photo-1',
     type: 'post',
     author: 'Selamawit B.',
     avatarColor: '#16a34a',
     timeAgo: '1h ago',
     title: 'Post-Gym Habesha Recovery Fuel',
-    content: 'Just smashed leg day! Refueling with high-protein Shiro, steamed Gomen, roasted chickpeas, and a cold Telba flaxseed shake. 34g plant protein.',
+    content: 'Refueling after lower-body training with high-protein Shiro, steamed Gomen, roasted chickpeas, and a cold Telba flaxseed drink.',
     imageUrl: '/natural remidies.jfif',
-    likes: 84,
-    comments: 12,
+    likes: 0,
+    comments: 0,
     userLiked: false,
-  },
-  {
-    id: 'post-video-2',
-    type: 'video_demo',
-    author: 'Nutritionist Bethlehem',
-    authorBadge: 'Dietitian',
-    avatarColor: '#8b5cf6',
-    timeAgo: '3h ago',
-    title: 'High-Protein Beso Smoothie Prep (Video)',
-    content: 'How to make a 32g protein pre-workout Beso shake with roasted barley, plant milk, flaxseed, and cinnamon. Takes under 2 minutes.',
-    videoUrl: 'https://example.com/beso-recipe.mp4',
-    videoPoster: '/healthy life style.jfif',
-    videoDuration: '1:15',
-    likes: 114,
-    comments: 28,
-    userLiked: true,
   },
   {
     id: 'post-1',
@@ -56,57 +24,26 @@ const INITIAL_POSTS = [
     author: 'Sarah M.',
     avatarColor: '#ec4899',
     timeAgo: '4h ago',
-    content: 'Finished my 7-day hydration challenge!\n\nMaintained 92% hydration consistency this week. Energy levels have visibly normalized during morning routines.',
+    content: 'Completed my 7-day hydration routine today. Consistent water intake kept energy steadier through work hours.',
     imageUrl: '/healthy life style.jfif',
-    likes: 36,
-    comments: 9,
+    likes: 0,
+    comments: 0,
     userLiked: false,
-  },
-  {
-    id: 'post-2',
-    type: 'challenge',
-    author: 'NuraCare Health Team',
-    authorBadge: 'Official',
-    avatarColor: '#16a34a',
-    timeAgo: '6h ago',
-    title: '7-Day Hydration Challenge',
-    content: 'Reach your daily water target 7 days in a row. Sync with your local wellness group and earn the Hydrated Pioneer badge.',
-    likes: 58,
-    comments: 14,
-    userLiked: true,
-    challengeData: {
-      participants: 312,
-      progressPercent: 80,
-      joined: false,
-    },
   },
   {
     id: 'post-3',
     type: 'story',
-    author: 'Dr. Yared (Wellness Contributor)',
-    authorBadge: 'Nutritionist',
+    author: 'NuraCare Nutrition Desk',
+    authorBadge: 'Guide',
     avatarColor: '#8b5cf6',
     timeAgo: '1d ago',
-    title: 'Ethiopian Wellness Insight',
-    content: 'How traditional Teff-based meals can fit seamlessly into a balanced nutrition and glycemic control routine. Teff contains resistant starch that supports a diverse microbiome.',
+    title: 'Ethiopian Whole-Food Nutrition Insight',
+    content: 'Fermented Teff contains resistant starch that supports gut health and steady glycemic response alongside high-fiber legumes like Shiro and Misir.',
     imageUrl: '/ashwaganda.jfif',
-    likes: 92,
-    comments: 21,
+    likes: 0,
+    comments: 0,
     userLiked: false,
-    storyLinkText: 'Read Full Cultural Nutrition Guide',
-  },
-  {
-    id: 'post-4',
-    type: 'announcement',
-    author: 'NuraCare Community',
-    authorBadge: 'Verified',
-    avatarColor: '#0284c7',
-    timeAgo: '1d ago',
-    title: 'Community Wellness Challenge',
-    content: 'New community challenge starting this Monday: "Morning Eskesta & Walk (10,000 steps)". Join your regional group to participate.',
-    likes: 41,
-    comments: 5,
-    userLiked: false,
+    storyLinkText: 'Read Cultural Nutrition Notes',
   },
 ];
 
@@ -115,69 +52,69 @@ const INITIAL_GROUPS = [
     id: 'grp-1',
     name: 'Running Ethiopia',
     category: 'Cardio & Athletics',
-    icon: 'Activity',
-    membersCount: '12.4K',
-    description: 'For Ethiopian runners sharing routes, morning distance goals, motivation, and regional half-marathons.',
+    iconName: 'Activity',
+    membersCount: '',
+    description: 'For runners sharing outdoor routes, morning distance goals, and steady endurance routines.',
     privacy: 'Public',
     joined: true,
   },
   {
     id: 'grp-2',
-    name: 'Addis Fitness 👟',
+    name: 'Addis Fitness',
     category: 'Workouts & Gyms',
-    icon: '👟',
-    membersCount: '8.2K',
-    description: 'Active gym-goers and fitness enthusiasts discussing workout splits, local training centers, and recovery.',
+    iconName: 'Dumbbell',
+    membersCount: '',
+    description: 'Gym-goers discussing workout splits, strength progression, and recovery routines.',
     privacy: 'Public',
     joined: false,
   },
   {
     id: 'grp-3',
-    name: 'Healthy Ethiopian Cooking 🥗',
+    name: 'Healthy Ethiopian Cooking',
     category: 'Nutrition & Tsom',
-    icon: '🥗',
-    membersCount: '15.1K',
-    description: 'Sharing healthy recipes: high-protein Shiro, low-oil Misir, Telba smoothies, and nutritious fasting meals.',
+    iconName: 'Leaf',
+    membersCount: '',
+    description: 'Sharing balanced recipes: high-protein Shiro, low-oil Misir, Telba smoothies, and fasting meals.',
     privacy: 'Public',
     joined: true,
   },
   {
     id: 'grp-4',
-    name: 'Mindfulness & Stress 🧘',
+    name: 'Mindfulness & Stress',
     category: 'Mental Wellness',
-    icon: '🧘',
-    membersCount: '6.3K',
-    description: 'Daily breathwork reflections, meditation tips, stress resilience techniques, and mindful living.',
+    iconName: 'Wind',
+    membersCount: '',
+    description: 'Daily breathwork reflections, calm transitions, and stress resilience techniques.',
     privacy: 'Public',
     joined: false,
   },
   {
     id: 'grp-5',
-    name: 'Hydration Challenge 💧',
+    name: 'Hydration Habits',
     category: 'Habit Building',
-    icon: '💧',
-    membersCount: '9.8K',
-    description: 'Accountability group for maintaining optimal daily hydration and sharing water tracking milestones.',
+    iconName: 'Droplets',
+    membersCount: '',
+    description: 'Accountability group for maintaining daily hydration targets and electrolyte balance.',
     privacy: 'Public',
     joined: false,
   },
   {
     id: 'grp-6',
-    name: 'Muscle Building 💪',
+    name: 'Muscle Building',
     category: 'Strength Training',
-    icon: '💪',
-    membersCount: '4.5K',
+    iconName: 'Flame',
+    membersCount: '',
     description: 'Hypertrophy principles, bodyweight calisthenics, and plant-based protein pairing during fasting.',
     privacy: 'Public',
     joined: false,
   },
   {
     id: 'grp-7',
-    name: 'Healthy Lifestyle 🌿',
+    name: 'Healthy Lifestyle',
     category: 'General Wellness',
-    icon: '🌿',
-    membersCount: '11.0K',
-    description: 'Holistic wellness tips, restorative sleep routines, and sustainable lifestyle habit changes.',
+    iconName: 'Heart',
+    membersCount: '',
+    description: 'Restorative sleep routines, balanced daily activity, and sustainable habit changes.',
     privacy: 'Public',
     joined: false,
   },
@@ -250,7 +187,7 @@ export default function CommunityPage({ profile }) {
       imageUrl: rp.mediaType === 'image' ? rp.mediaUrl : undefined,
       videoUrl: rp.mediaType === 'video' ? rp.mediaUrl : undefined,
       videoPoster: rp.mediaType === 'video' ? '/hero.png' : undefined,
-      videoDuration: rp.mediaType === 'video' ? '▶ Video' : undefined,
+      videoDuration: rp.mediaType === 'video' ? 'Video' : undefined,
       likes: rp.likesCount,
       comments: rp.commentsCount,
       userLiked: rp.userLiked,
@@ -330,7 +267,7 @@ export default function CommunityPage({ profile }) {
       url: objectUrl,
       type: mediaType,
       name: file.name,
-      duration: mediaType === 'video' ? '▶ Video Clip' : null
+      duration: mediaType === 'video' ? 'Video Clip' : null
     });
   };
 
@@ -348,7 +285,7 @@ export default function CommunityPage({ profile }) {
       imageUrl: attachedMedia?.type === 'image' ? attachedMedia.url : undefined,
       videoUrl: attachedMedia?.type === 'video' ? attachedMedia.url : undefined,
       videoPoster: attachedMedia?.type === 'video' ? '/healthy life style.jfif' : undefined,
-      videoDuration: attachedMedia?.type === 'video' ? '▶ Video' : undefined,
+      videoDuration: attachedMedia?.type === 'video' ? 'Video' : undefined,
       likes: 0,
       comments: 0,
       userLiked: false,
@@ -485,7 +422,7 @@ export default function CommunityPage({ profile }) {
               margin: '0 0 8px 0',
               letterSpacing: '-0.5px'
             }}>
-              Welcome to the NuraCare Community 🌿
+              Welcome to the NuraCare Community
             </h2>
 
             <p style={{
@@ -495,7 +432,7 @@ export default function CommunityPage({ profile }) {
               maxWidth: 620,
               lineHeight: 1.5
             }}>
-              Join over 41,000+ members sharing authentic health transformations, athletic gym workouts, cultural Ethiopian recipes, and mutual accountability.
+              Connect with peers sharing practical health routines, strength training, traditional Ethiopian nutrition, and accountable wellness challenges.
             </p>
           </div>
 
@@ -518,7 +455,7 @@ export default function CommunityPage({ profile }) {
               fontWeight: 700
             }}>
               <Icons.Users size={16} color="#4ade80" />
-              <span>41.8K Members Active</span>
+              <span>{groups.length} Wellness Groups</span>
             </div>
 
             <div style={{
@@ -534,7 +471,7 @@ export default function CommunityPage({ profile }) {
               fontWeight: 700
             }}>
               <Icons.ShieldCheck size={16} color="#60a5fa" />
-              <span>100% Medical Privacy Safe</span>
+              <span>Medical Privacy Protected</span>
             </div>
 
             <div style={{
@@ -550,7 +487,7 @@ export default function CommunityPage({ profile }) {
               fontWeight: 700
             }}>
               <Icons.Flame size={16} color="#fbbf24" />
-              <span>128 Active Challenges</span>
+              <span>Verifiable Challenges</span>
             </div>
           </div>
         </div>
@@ -884,7 +821,7 @@ export default function CommunityPage({ profile }) {
                 )}
 
                 {/* ATTACHED VIDEO RENDERING */}
-                {(post.videoUrl || post.type === 'video_demo') && (
+                {post.videoUrl && (
                   <div style={{
                     position: 'relative',
                     borderRadius: 16,
@@ -894,64 +831,12 @@ export default function CommunityPage({ profile }) {
                     background: '#0f172a',
                     maxHeight: 380
                   }}>
-                    {post.videoPoster ? (
-                      <div 
-                        style={{ position: 'relative', cursor: 'pointer' }}
-                        onClick={() => alert('▶ Playing video demonstration: ' + (post.title || 'Workout Tutorial'))}
-                      >
-                        <img 
-                          src={post.videoPoster} 
-                          alt="Video Demonstration" 
-                          style={{ width: '100%', height: 260, objectFit: 'cover', opacity: 0.85, display: 'block' }} 
-                        />
-                        <div style={{
-                          position: 'absolute',
-                          inset: 0,
-                          display: 'flex',
-                          alignItems: 'center',
-                          justifyContent: 'center',
-                          background: 'rgba(0, 0, 0, 0.28)'
-                        }}>
-                          <div style={{
-                            width: 60,
-                            height: 60,
-                            borderRadius: 30,
-                            background: 'rgba(0, 0, 0, 0.7)',
-                            border: '2px solid white',
-                            display: 'flex',
-                            alignItems: 'center',
-                            justifyContent: 'center',
-                            boxShadow: '0 4px 16px rgba(0, 0, 0, 0.4)',
-                            transition: 'transform 0.2s'
-                          }}>
-                            <Icons.Play size={28} color="#ffffff" style={{ marginLeft: 3 }} />
-                          </div>
-                        </div>
-                        <div style={{
-                          position: 'absolute',
-                          bottom: 12,
-                          right: 12,
-                          background: 'rgba(0, 0, 0, 0.8)',
-                          color: '#fff',
-                          padding: '4px 10px',
-                          borderRadius: 8,
-                          fontSize: 12,
-                          fontWeight: 700,
-                          display: 'flex',
-                          alignItems: 'center',
-                          gap: 6
-                        }}>
-                          <Icons.Video size={13} color="#ea580c" />
-                          <span>{post.videoDuration || '▶ Video'}</span>
-                        </div>
-                      </div>
-                    ) : (
-                      <video 
-                        src={post.videoUrl} 
-                        controls 
-                        style={{ width: '100%', maxHeight: 320, display: 'block' }} 
-                      />
-                    )}
+                    <video
+                      src={post.videoUrl}
+                      poster={post.videoPoster}
+                      controls
+                      style={{ width: '100%', maxHeight: 320, display: 'block' }}
+                    />
                   </div>
                 )}
 
@@ -967,7 +852,9 @@ export default function CommunityPage({ profile }) {
                     }}
                   >
                     <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 8, fontSize: 13 }}>
-                      <span>👥 {post.challengeData.participants} participants</span>
+                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
+                        <Icons.Users size={14} color="var(--green)" /> {post.challengeData.participants} participants
+                      </span>
                       <strong style={{ color: 'var(--green)' }}>{post.challengeData.progressPercent}% Target</strong>
                     </div>
                     <div style={{ height: 8, background: '#e2e8f0', borderRadius: 4, overflow: 'hidden', marginBottom: 12 }}>
@@ -976,9 +863,9 @@ export default function CommunityPage({ profile }) {
                     <button
                       onClick={() => toggleJoinChallenge(post.id)}
                       className={post.challengeData.joined ? 'btn-outline-sm' : 'btn-primary'}
-                      style={{ padding: '8px 18px', fontSize: 13 }}
+                      style={{ padding: '8px 18px', fontSize: 13, display: 'inline-flex', alignItems: 'center', gap: 6 }}
                     >
-                      {post.challengeData.joined ? 'Joined Challenge ✓' : 'Join Challenge'}
+                      {post.challengeData.joined ? (<>Joined Challenge <Icons.Check size={14} /></>) : 'Join Challenge'}
                     </button>
                   </div>
                 )}
@@ -1051,11 +938,15 @@ export default function CommunityPage({ profile }) {
           </div>
 
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(310px, 1fr))', gap: 16 }}>
-            {groups.map(g => (
+            {groups.map(g => {
+              const GroupIcon = Icons[g.iconName || 'Users'] || Icons.Users;
+              return (
               <div key={g.id} className="dash-card" style={{ display: 'flex', flexDirection: 'column', justifyContent: 'space-between', padding: 20 }}>
                 <div>
                   <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10 }}>
-                    <span style={{ fontSize: 32 }}>{g.icon}</span>
+                    <div style={{ width: 42, height: 42, borderRadius: 12, background: 'var(--green-light)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                      <GroupIcon size={22} color="var(--green-dark)" />
+                    </div>
                     <span
                       style={{
                         fontSize: 11,
@@ -1072,7 +963,7 @@ export default function CommunityPage({ profile }) {
 
                   <h3 style={{ margin: '0 0 4px 0', fontSize: 17 }}>{g.name}</h3>
                   <div style={{ fontSize: 12, color: 'var(--green-dark)', fontWeight: 600, marginBottom: 8 }}>
-                    {g.category} • {g.membersCount} members
+                    {g.category}{g.membersCount ? ` • ${g.membersCount} members` : ` • ${g.privacy} Group`}
                   </div>
                   <p style={{ fontSize: 13, color: 'var(--text-muted)', lineHeight: 1.5, margin: 0 }}>
                     {g.description}
@@ -1082,12 +973,13 @@ export default function CommunityPage({ profile }) {
                 <button
                   onClick={() => toggleGroupJoin(g.id)}
                   className={g.joined ? 'btn-outline-sm' : 'btn-primary'}
-                  style={{ marginTop: 18, width: '100%', justifyContent: 'center' }}
+                  style={{ marginTop: 18, width: '100%', justifyContent: 'center', display: 'inline-flex', alignItems: 'center', gap: 6 }}
                 >
-                  {g.joined ? 'Joined Community ✓' : 'Join Group'}
+                  {g.joined ? (<>Joined Group <Icons.Check size={14} /></>) : 'Join Group'}
                 </button>
               </div>
-            ))}
+              );
+            })}
           </div>
         </div>
       )}
@@ -1335,7 +1227,7 @@ export default function CommunityPage({ profile }) {
                 )}
                 <div style={{ flex: 1 }}>
                   <div style={{ fontSize: 13, fontWeight: 700 }}>
-                    {attachedMedia.type === 'image' ? '📷 Photo Attached' : '🎥 Video Attached'}
+                    {attachedMedia.type === 'image' ? 'Photo Attached' : 'Video Attached'}
                   </div>
                   <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>{attachedMedia.name}</div>
                 </div>
@@ -1489,7 +1381,7 @@ export default function CommunityPage({ profile }) {
                 marginBottom: 18,
               }}
             >
-              🔒 <strong>Absolute Protection:</strong> Your medication schedules, symptoms, and checkup answers will NEVER appear in community feeds.
+              <Icons.Lock size={14} style={{ display: 'inline', verticalAlign: 'middle', marginRight: 4 }} /> <strong>Absolute Protection:</strong> Your medication schedules, symptoms, and checkup answers will NEVER appear in community feeds.
             </div>
 
             <button className="btn-primary" style={{ width: '100%' }} onClick={() => setShowPrivacyModal(false)}>

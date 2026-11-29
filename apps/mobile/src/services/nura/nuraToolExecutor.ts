@@ -360,7 +360,18 @@ export class NuraToolExecutor {
             break;
           }
 
-          const joined = await challengeEngine.joinChallenge(target.id, userId || 'user_me');
+          if (!userId || userId.startsWith('guest_')) {
+            if (target.isMonetary) {
+              result = {
+                success: false,
+                action: toolName,
+                message: 'Please sign in to join a monetary challenge.'
+              };
+              break;
+            }
+          }
+
+          const joined = await challengeEngine.joinChallenge(target.id, userId || 'guest_local');
           result = {
             success: true,
             action: toolName,
@@ -376,7 +387,7 @@ export class NuraToolExecutor {
             params.objectiveId || 'obj_1',
             params.verificationType || 'camera',
             params.targetValue || 30,
-            userId || 'user_me'
+            userId || 'guest_local'
           );
           result = {
             success: true,

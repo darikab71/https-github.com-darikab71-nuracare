@@ -164,7 +164,7 @@ export default function MedicationPage({ profile }) {
             {adherencePercent}%
           </div>
           <div style={{ fontSize: 13, color: 'var(--text-muted)' }}>
-            {takenCount} of {todayDoses.length} doses logged taken today • 7-day streak 🔥
+            {takenCount} of {todayDoses.length} doses logged today
           </div>
         </div>
         <div style={{ textAlign: 'right' }}>
@@ -289,8 +289,8 @@ export default function MedicationPage({ profile }) {
                       {dose.medication.dosage} {dose.medication.withFood ? '• Take with meal' : ''}
                     </div>
                     {dose.medication.instructions && (
-                      <div style={{ fontSize: 11, color: 'var(--green-dark)', marginTop: 2 }}>
-                        ℹ️ {dose.medication.instructions}
+                      <div style={{ fontSize: 11, color: 'var(--green-dark)', marginTop: 2, display: 'flex', alignItems: 'center', gap: 4 }}>
+                        <Icons.Info size={12} /> {dose.medication.instructions}
                       </div>
                     )}
                   </div>

@@ -37,7 +37,7 @@ export default function PermissionExplanationModal({
           </View>
 
           <View style={styles.privacyBox}>
-            <Text style={styles.privacyTitle}>🔒 Privacy Guarantee</Text>
+            <Text style={styles.privacyTitle}>Privacy Guarantee</Text>
             <Text style={styles.privacyText}>{rationale.privacyGuarantee}</Text>
           </View>
 

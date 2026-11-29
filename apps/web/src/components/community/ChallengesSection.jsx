@@ -33,9 +33,7 @@ const CATEGORIES = [
 ];
 
 const PAY_METHODS = [
-  { id: 'chapa',    label: 'Chapa Hosted (Telebirr, CBE, Cards, Bank)', emoji: '💳' },
-  { id: 'telebirr', label: 'Telebirr', emoji: '📱' },
-  { id: 'cbe',      label: 'CBE Birr', emoji: '🏦' },
+  { id: 'chapa',    label: 'Chapa Hosted Checkout (ETB)', icon: 'CreditCard' },
 ];
 
 // ─── TINY SHARED HELPERS ──────────────────────────────────────────────────────
@@ -61,7 +59,7 @@ function VerifBadge({ method }) {
       background: c.bg, color: c.fg,
       padding:'3px 8px', borderRadius:8, fontSize:11, fontWeight:700,
     }}>
-      {v.icon} {v.label}
+      <DynIcon name={v.iconName || 'Circle'} size={12} color={v.color} /> {v.label}
     </span>
   );
 }
@@ -147,12 +145,12 @@ function ChallengeCard({ ch, isJoined, participation, onOpen, onJoin, onLeave, j
           <VerifBadge method={ch.verification_method} />
           {ch.is_monetary
             ? <span style={{ display:'inline-flex', alignItems:'center', gap:4, background:'#16a34a', color:'#fff', padding:'3px 8px', borderRadius:8, fontSize:11, fontWeight:800 }}><Icons.Trophy size={11} /> {(ch.prize_pool||0).toLocaleString()} ETB</span>
-            : <span style={{ background:'rgba(255,255,255,.2)', color:'#fff', padding:'3px 8px', borderRadius:8, fontSize:11, fontWeight:700, backdropFilter:'blur(4px)' }}>🆓 Free</span>
+            : <span style={{ background:'rgba(255,255,255,.2)', color:'#fff', padding:'3px 8px', borderRadius:8, fontSize:11, fontWeight:700, backdropFilter:'blur(4px)' }}>Free</span>
           }
         </div>
 
         {isJoined && (
-          <div style={{ position:'absolute', top:38, left:'50%', transform:'translateX(-50%)', background:'rgba(22,163,74,.9)', color:'#fff', fontSize:10, fontWeight:800, padding:'2px 10px', borderRadius:20 }}>✓ JOINED</div>
+          <div style={{ position:'absolute', top:38, left:'50%', transform:'translateX(-50%)', background:'rgba(22,163,74,.9)', color:'#fff', fontSize:10, fontWeight:800, padding:'2px 10px', borderRadius:20, display:'inline-flex', alignItems:'center', gap:3 }}><Icons.Check size={10}/> JOINED</div>
         )}
 
         {/* Title strip */}
@@ -207,7 +205,7 @@ function ChallengeCard({ ch, isJoined, participation, onOpen, onJoin, onLeave, j
               cursor: busy ? 'not-allowed' : 'pointer', opacity: busy ? .7 : 1,
             }}
           >
-            {busy ? '...' : isJoined ? 'Joined ✓' : ch.is_monetary ? `Stake ${ch.entry_fee} ETB` : 'Join Free'}
+            {busy ? '...' : isJoined ? <span style={{ display:'inline-flex', alignItems:'center', gap:4 }}>Joined <Icons.Check size={12}/></span> : ch.is_monetary ? `Stake ${ch.entry_fee} ETB` : 'Join Free'}
           </button>
         </div>
       </div>
@@ -312,7 +310,7 @@ function DetailModal({ ch, participation, isJoined, onClose, onJoin, onLeave, ge
               </span>
             </div>
             <div style={{ background:'#fffbeb', border:'1px solid #fef3c7', borderRadius:10, padding:12, fontSize:12, color:'#92400e', lineHeight:1.5 }}>
-              ⚠️ <strong>Anti-Cheat Active.</strong> All progress is verified before counting toward the leaderboard. Suspicious patterns are flagged automatically.
+              <Icons.AlertTriangle size={14} style={{ verticalAlign:'middle', marginRight:4 }}/><strong>Anti-Cheat Active.</strong> All progress is verified before counting toward the leaderboard. Suspicious patterns are flagged automatically.
             </div>
           </div>
         )}
@@ -326,7 +324,7 @@ function DetailModal({ ch, participation, isJoined, onClose, onJoin, onLeave, ge
                   const vl = getVerificationLabel(obj.verification_method);
                   return (
                     <div key={obj.id||i} style={{ display:'flex', alignItems:'flex-start', gap:12, padding:14, background:'var(--bg)', borderRadius:12, border:'1px solid var(--border)' }}>
-                      <div style={{ width:32, height:32, borderRadius:10, background:'var(--green-light)', display:'flex', alignItems:'center', justifyContent:'center', flexShrink:0, fontSize:16 }}>{vl.icon}</div>
+                      <div style={{ width:32, height:32, borderRadius:10, background:'var(--green-light)', display:'flex', alignItems:'center', justifyContent:'center', flexShrink:0 }}><DynIcon name={vl.iconName || 'Circle'} size={16} color={vl.color} /></div>
                       <div style={{ flex:1 }}>
                         <div style={{ fontWeight:700, fontSize:13 }}>{obj.label}</div>
                         <div style={{ fontSize:11, color:'var(--text-muted)', marginTop:2 }}>
@@ -358,12 +356,12 @@ function DetailModal({ ch, participation, isJoined, onClose, onJoin, onLeave, ge
               ))}
             </div>
             <div style={{ padding:16, background:'rgba(22,163,74,.08)', border:'1.5px solid rgba(22,163,74,.25)', borderRadius:14 }}>
-              <div style={{ fontSize:12, color:'var(--green)', fontWeight:700, marginBottom:4 }}>🏆 Verified Winner Prize Pool (88%)</div>
+              <div style={{ fontSize:12, color:'var(--green)', fontWeight:700, marginBottom:4 }}><Icons.Trophy size={14} style={{ verticalAlign:'middle', marginRight:4 }}/>Verified Winner Prize Pool (88%)</div>
               <div style={{ fontSize:28, fontWeight:900, color:'var(--green)' }}>{pool.prize.toLocaleString()} ETB</div>
               <div style={{ fontSize:11, color:'var(--text-muted)', marginTop:4 }}>Distributed equally among all verified completers</div>
             </div>
             <div style={{ background:'#fffbeb', border:'1px solid #fef3c7', borderRadius:10, padding:12, fontSize:12, color:'#92400e' }}>
-              💰 Stakes held in escrow. Payouts sent directly to your wallet at challenge close.
+              <Icons.Lock size={14} style={{ verticalAlign:'middle', marginRight:4 }}/>Stakes held in escrow. Payouts sent directly to your wallet at challenge close.
             </div>
           </div>
         )}
@@ -417,7 +415,7 @@ function DetailModal({ ch, participation, isJoined, onClose, onJoin, onLeave, ge
         <div style={{ marginTop:20, display:'flex', gap:10 }}>
           {!isJoined
             ? <button onClick={()=>onJoin(ch)} disabled={joiningId===ch.id} className="btn-primary" style={{ flex:1, padding:'14px', fontSize:15, fontWeight:800, opacity:joiningId===ch.id?.7:1 }}>
-                {joiningId===ch.id?'Joining…':ch.is_monetary?`💰 Stake ${ch.entry_fee} ETB & Join`:'🏃 Join Free'}
+                {joiningId===ch.id?'Joining…':ch.is_monetary?`Stake ${ch.entry_fee} ETB & Join`:'Join Free'}
               </button>
             : <>
                 <button onClick={onClose} className="btn-primary" style={{ flex:1, padding:'14px', fontSize:14, fontWeight:700 }}>
@@ -438,7 +436,7 @@ function DetailModal({ ch, participation, isJoined, onClose, onJoin, onLeave, ge
 function NuraModal({ onClose, onCreate }) {
   const [prompt, setPrompt]   = useState('');
   const [msgs, setMsgs]       = useState([
-    { id:'m0', from:'nura', text:"Hi! I'm Nura 👋 Describe your goal — I'll build a verifiable challenge with the right rules and verification." },
+    { id:'m0', from:'nura', text:"Hi! I'm Nura. Describe your goal — I'll build a verifiable challenge with the right rules and verification." },
   ]);
   const [parsed, setParsed]   = useState(null);
   const [busy, setBusy]       = useState(false);
@@ -456,7 +454,7 @@ function NuraModal({ onClose, onCreate }) {
     setTimeout(()=>{
       const r = parseChallenge(text);
       if (r.type==='UNMEASURABLE') {
-        setMsgs(prev=>[...prev,{ id:'n'+Date.now(), from:'nura', text:`"${r.term}" isn't directly measurable for a fair competition.\n\n💡 I can build this instead:\n"${r.suggestion}"\n\nShould I create that?` }]);
+        setMsgs(prev=>[...prev,{ id:'n'+Date.now(), from:'nura', text:`"${r.term}" isn't directly measurable for a fair competition.\n\nI can build this instead:\n"${r.suggestion}"\n\nShould I create that?` }]);
       } else if (r.type==='DANGEROUS') {
         setMsgs(prev=>[...prev,{ id:'n'+Date.now(), from:'nura', text:r.suggestion }]);
       } else if (r.type==='TOO_VAGUE') {
@@ -473,7 +471,7 @@ function NuraModal({ onClose, onCreate }) {
     setBusy(true);
     const res = await onCreate(parsed.definition);
     setBusy(false);
-    if (res.success) { showToast(`✅ "${parsed.definition.title}" is live!`,'success'); onClose(); }
+    if (res.success) { showToast(`"${parsed.definition.title}" is live!`,'success'); onClose(); }
     else showToast(res.error||'Failed','error');
   }
 
@@ -527,19 +525,19 @@ function NuraModal({ onClose, onCreate }) {
               const vl = getVerificationLabel(o.verification_method);
               return (
                 <div key={i} style={{ display:'flex', alignItems:'center', gap:8, fontSize:13, marginBottom:5 }}>
-                  <span>{vl.icon}</span>
+                  <span><DynIcon name={vl.iconName || 'Circle'} size={13} color={vl.color} /></span>
                   <span style={{ fontWeight:600 }}>{o.label}</span>
                   <span style={{ fontSize:11, color:'var(--text-muted)' }}>· {vl.label}</span>
                 </div>
               );
             })}
             <div style={{ display:'flex', gap:16, marginTop:12, fontSize:12, color:'var(--text-muted)' }}>
-              <span>⏱ {parsed.definition.duration_days}d</span>
-              <span>👥 {parsed.definition.mode}</span>
-              {parsed.definition.is_monetary ? <span>💰 {parsed.definition.entry_fee} ETB</span> : <span>🆓 Free</span>}
+              <span><Icons.Clock size={12} style={{ verticalAlign:'middle', marginRight:2 }}/>{parsed.definition.duration_days}d</span>
+              <span><Icons.Users size={12} style={{ verticalAlign:'middle', marginRight:2 }}/>{parsed.definition.mode}</span>
+              {parsed.definition.is_monetary ? <span><Icons.Coins size={12} style={{ verticalAlign:'middle', marginRight:2 }}/>{parsed.definition.entry_fee} ETB</span> : <span>Free</span>}
             </div>
             <button onClick={launch} disabled={busy} className="btn-primary" style={{ width:'100%', marginTop:14, padding:13, fontSize:14, fontWeight:800, opacity:busy?.7:1 }}>
-              {busy?'Creating…':'🚀 Create Challenge'}
+              {busy?'Creating…':'Create Challenge'}
             </button>
           </div>
         )}
@@ -586,7 +584,7 @@ function ManualModal({ onClose, onCreate }) {
       objectives:[{ id:'o_main', label:title.trim(), type:'generic', target:1, unit:'session', verification_method:verif }],
     });
     setBusy(false);
-    if (res.success) { showToast(`✅ "${title}" created!`,'success'); onClose(); }
+    if (res.success) { showToast(`"${title}" created!`,'success'); onClose(); }
     else setErr(res.error||'Creation failed');
   }
 
@@ -629,11 +627,11 @@ function ManualModal({ onClose, onCreate }) {
           <div>
             <label style={{ fontSize:12, fontWeight:700, display:'block', marginBottom:6 }}>Verification</label>
             <select value={verif} onChange={e=>setVerif(e.target.value)} style={{ width:'100%', padding:'10px 12px', borderRadius:12, border:'1px solid var(--border)', fontSize:13 }}>
-              <option value="device">📱 Device</option>
-              <option value="camera">📷 Camera</option>
-              <option value="location">📍 Location</option>
-              <option value="evidence">📸 Evidence</option>
-              <option value="self_reported">✅ Self-Reported</option>
+              <option value="device">Device</option>
+              <option value="camera">Camera</option>
+              <option value="location">Location</option>
+              <option value="evidence">Evidence</option>
+              <option value="self_reported">Self-Reported</option>
             </select>
           </div>
         </div>
@@ -642,7 +640,7 @@ function ManualModal({ onClose, onCreate }) {
           <label style={{ display:'flex', alignItems:'center', gap:10, cursor:'pointer' }}>
             <input type="checkbox" checked={monetary} onChange={e=>setMonetary(e.target.checked)} style={{ width:18, height:18, accentColor:'var(--green)' }}/>
             <div>
-              <div style={{ fontWeight:700, fontSize:13 }}>💰 Staked (ETB prize pool)</div>
+              <div style={{ fontWeight:700, fontSize:13 }}><Icons.Coins size={14} style={{ verticalAlign:'middle', marginRight:4 }}/>Staked (ETB prize pool)</div>
               <div style={{ fontSize:11, color:'var(--text-muted)' }}>Participants put money at stake. Winners share the prize pool.</div>
             </div>
           </label>
@@ -656,7 +654,7 @@ function ManualModal({ onClose, onCreate }) {
         </div>
 
         <button type="submit" disabled={busy} className="btn-primary" style={{ padding:14, fontSize:15, fontWeight:800, opacity:busy?.7:1 }}>
-          {busy?'Creating…':'✅ Create Challenge'}
+          {busy?'Creating…':'Create Challenge'}
         </button>
       </form>
     </Modal>
@@ -752,15 +750,15 @@ function ChallengeCheckoutModal({ ch, wallet, onClose, onJoinWallet, onJoinGatew
               <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--green)', marginBottom: 8 }}>Stake Allocation Breakdown</div>
               <div style={{ display: 'flex', flexDirection: 'column', gap: 6, fontSize: 13 }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                  <span style={{ color: 'var(--text-muted)' }}>🏆 Finisher Prize Pool (88%)</span>
+                  <span style={{ color: 'var(--text-muted)' }}><Icons.Trophy size={13} style={{ verticalAlign:'middle', marginRight:3 }}/>Finisher Prize Pool (88%)</span>
                   <strong style={{ color: '#16a34a' }}>{prizePoolShare.toFixed(2)} ETB</strong>
                 </div>
                 <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                  <span style={{ color: 'var(--text-muted)' }}>⚙️ Platform Maintenance (10%)</span>
+                  <span style={{ color: 'var(--text-muted)' }}><Icons.Settings size={13} style={{ verticalAlign:'middle', marginRight:4 }}/>Platform Maintenance (10%)</span>
                   <strong>{platformFee.toFixed(2)} ETB</strong>
                 </div>
                 <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                  <span style={{ color: 'var(--text-muted)' }}>⭐ Challenge Creator Cut (2%)</span>
+                  <span style={{ color: 'var(--text-muted)' }}><Icons.Award size={13} style={{ verticalAlign:'middle', marginRight:4 }}/>Challenge Creator Cut (2%)</span>
                   <strong>{creatorReward.toFixed(2)} ETB</strong>
                 </div>
               </div>
@@ -779,9 +777,10 @@ function ChallengeCheckoutModal({ ch, wallet, onClose, onJoinWallet, onJoinGatew
                   onClick={handlePayFromWallet}
                   disabled={busy}
                   className="btn-primary"
-                  style={{ padding: '13px 16px', fontSize: 14, fontWeight: 800, background: '#16a34a' }}
+                  style={{ padding: '13px 16px', fontSize: 14, fontWeight: 800, background: '#16a34a', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6 }}
                 >
-                  {busy ? 'Processing...' : `⚡ Pay from Wallet Balance (${ch.entry_fee} ETB)`}
+                  <Icons.Wallet size={15} />
+                  {busy ? 'Processing...' : `Pay from Wallet Balance (${ch.entry_fee} ETB)`}
                 </button>
               )}
 
@@ -795,10 +794,12 @@ function ChallengeCheckoutModal({ ch, wallet, onClose, onJoinWallet, onJoinGatew
                   fontWeight: 800,
                   background: hasEnoughBal ? 'var(--bg)' : 'var(--green)',
                   color: hasEnoughBal ? 'var(--text)' : '#fff',
-                  border: hasEnoughBal ? '1.5px solid var(--border)' : 'none'
+                  border: hasEnoughBal ? '1.5px solid var(--border)' : 'none',
+                  display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6
                 }}
               >
-                {busy ? 'Initializing Gateway...' : `💳 Pay via Chapa (Telebirr / CBE / Card)`}
+                <Icons.CreditCard size={15} />
+                {busy ? 'Initializing Gateway...' : 'Pay via Chapa Hosted Checkout'}
               </button>
             </div>
           </div>
@@ -819,9 +820,9 @@ function ChallengeCheckoutModal({ ch, wallet, onClose, onJoinWallet, onJoinGatew
                 href={checkoutUrl}
                 target="_blank"
                 rel="noreferrer"
-                style={{ fontSize: 13, color: 'var(--green)', fontWeight: 600, textDecoration: 'underline', marginTop: 4 }}
+                style={{ fontSize: 13, color: 'var(--green)', fontWeight: 600, textDecoration: 'underline', marginTop: 4, display: 'inline-flex', alignItems: 'center', gap: 4 }}
               >
-                Re-open Chapa Checkout Tab ↗
+                Re-open Chapa Checkout Tab <Icons.ExternalLink size={13} />
               </a>
             )}
           </div>
@@ -875,13 +876,31 @@ function WalletModal({ wallet: w, transactions: txns, onClose, onDeposit, onWith
   const [tab, setTab] = useState('balance');
   const [amount, setAmount] = useState('100');
   const [method, setMethod] = useState('chapa');
+  const [bankCode, setBankCode] = useState('');
+  const [bankName, setBankName] = useState('');
   const [account, setAccount] = useState('');
+  const [accountName, setAccountName] = useState('');
+  const [banks, setBanks] = useState([]);
+  const [capabilities, setCapabilities] = useState(null);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
   const [pendingDeposit, setPendingDeposit] = useState(null);
   const [depositSuccess, setDepositSuccess] = useState(false);
 
   const bal = w?.withdrawable_balance || 0;
+
+  useEffect(() => {
+    let active = true;
+    fetch('/api/payment?action=capabilities')
+      .then(r => r.ok ? r.json() : null)
+      .then(data => { if (active && data) setCapabilities(data); })
+      .catch(() => {});
+    fetch('/api/payment?action=chapa-banks')
+      .then(r => r.ok ? r.json() : null)
+      .then(data => { if (active && data && Array.isArray(data.data)) setBanks(data.data); })
+      .catch(() => {});
+    return () => { active = false; };
+  }, []);
 
   async function doDeposit(e) {
     e.preventDefault();
@@ -907,7 +926,7 @@ function WalletModal({ wallet: w, transactions: txns, onClose, onDeposit, onWith
         if (pollRes.success) {
           setDepositSuccess(true);
           setPendingDeposit(null);
-          showToast(`✅ Verified deposit of ${amt} ETB credited!`, 'success');
+          showToast(`Verified deposit of ${amt} ETB credited!`, 'success');
           setTimeout(() => {
             setTab('balance');
             setDepositSuccess(false);
@@ -928,11 +947,16 @@ function WalletModal({ wallet: w, transactions: txns, onClose, onDeposit, onWith
   async function doWithdraw(e) {
     e.preventDefault();
     const amt = parseFloat(amount);
-    if (!amt || amt <= 0) { setErr('Enter a valid amount'); return; }
+    if (!amt || amt < 50) { setErr('Minimum withdrawal amount is 50 ETB'); return; }
+    if (amt > bal) { setErr(`Insufficient balance (${bal.toFixed(2)} ETB available)`); return; }
+    if (!bankCode.trim() || !account.trim() || !accountName.trim()) {
+      setErr('Please provide beneficiary bank code, account number, and account holder name.');
+      return;
+    }
     setBusy(true); setErr('');
-    const res = await onWithdraw(amt, method, account);
+    const res = await onWithdraw(amt, bankCode.trim(), account.trim(), accountName.trim(), bankName.trim() || bankCode.trim());
     setBusy(false);
-    if (res.success) { showToast(`Withdrew ${amt} ETB`, 'success'); setTab('balance'); }
+    if (res.success) { showToast(`Withdrawal request (${res.reference || amt + ' ETB'}) submitted`, 'success'); setTab('balance'); }
     else setErr(res.error || 'Withdrawal failed');
   }
 
@@ -957,9 +981,9 @@ function WalletModal({ wallet: w, transactions: txns, onClose, onDeposit, onWith
               <div style={{ fontSize: 12, opacity: .8, marginBottom: 4 }}>Withdrawable Balance</div>
               <div style={{ fontSize: 32, fontWeight: 900 }}>{bal.toFixed(2)} ETB</div>
               <div style={{ display: 'flex', gap: 16, marginTop: 12, fontSize: 12, opacity: .85 }}>
-                <span>🏆 {(w?.challenge_winnings || 0).toFixed(2)} won</span>
-                <span>⭐ {w?.nura_points || 0} pts</span>
-                <span>⚡ {w?.xp || 0} XP</span>
+                <span style={{ display:'inline-flex', alignItems:'center', gap:4 }}><Icons.Trophy size={12}/> {(w?.challenge_winnings || 0).toFixed(2)} won</span>
+                <span style={{ display:'inline-flex', alignItems:'center', gap:4 }}><Icons.Sparkles size={12}/> {w?.nura_points || 0} pts</span>
+                <span style={{ display:'inline-flex', alignItems:'center', gap:4 }}><Icons.Zap size={12}/> {w?.xp || 0} XP</span>
               </div>
             </div>
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
@@ -999,9 +1023,9 @@ function WalletModal({ wallet: w, transactions: txns, onClose, onDeposit, onWith
                   href={pendingDeposit.url}
                   target="_blank"
                   rel="noreferrer"
-                  style={{ fontSize: 13, color: 'var(--green)', fontWeight: 600, textDecoration: 'underline' }}
+                  style={{ fontSize: 13, color: 'var(--green)', fontWeight: 600, textDecoration: 'underline', display: 'inline-flex', alignItems: 'center', gap: 4 }}
                 >
-                  Re-open Chapa Checkout Tab ↗
+                  Re-open Chapa Checkout Tab <Icons.ExternalLink size={13} />
                 </a>
               )}
               <button
@@ -1020,8 +1044,14 @@ function WalletModal({ wallet: w, transactions: txns, onClose, onDeposit, onWith
             </div>
           ) : (
             <form onSubmit={doDeposit} style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-              <div style={{ background: 'rgba(22,163,74,.06)', border: '1px solid rgba(22,163,74,.2)', borderRadius: 10, padding: 12, fontSize: 12, color: 'var(--text)' }}>
-                🔒 <strong>Chapa Hosted Checkout:</strong> Supports Telebirr, CBE Birr, cards, and bank transfer. Balance is credited automatically after server-side verification.
+              <div style={{ background: 'rgba(22,163,74,.06)', border: '1px solid rgba(22,163,74,.2)', borderRadius: 10, padding: 12, fontSize: 12, color: 'var(--text)', display: 'flex', alignItems: 'flex-start', gap: 8 }}>
+                <Icons.Lock size={14} color="var(--green)" style={{ flexShrink: 0, marginTop: 2 }} />
+                <span>
+                  <strong>Chapa Hosted Checkout:</strong>{' '}
+                  {capabilities && !capabilities.paymentsAvailable
+                    ? 'Chapa checkout is pending merchant compliance activation.'
+                    : 'Payments are processed via Chapa and your balance updates only after server-side verification.'}
+                </span>
               </div>
               <div>
                 <label style={{ fontSize: 12, fontWeight: 700, display: 'block', marginBottom: 6 }}>Amount (ETB)</label>
@@ -1040,7 +1070,7 @@ function WalletModal({ wallet: w, transactions: txns, onClose, onDeposit, onWith
                   {PAY_METHODS.map(pm => (
                     <label key={pm.id} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '12px 14px', borderRadius: 12, border: `1.5px solid ${method === pm.id ? 'var(--green)' : 'var(--border)'}`, background: method === pm.id ? 'rgba(22,163,74,.06)' : 'var(--bg)', cursor: 'pointer' }}>
                       <input type="radio" name="depM" checked={method === pm.id} onChange={() => setMethod(pm.id)} style={{ accentColor: 'var(--green)' }} />
-                      <span style={{ fontSize: 18 }}>{pm.emoji}</span>
+                      <DynIcon name={pm.icon} size={18} color="var(--green)" />
                       <span style={{ fontWeight: 700, fontSize: 13 }}>{pm.label}</span>
                     </label>
                   ))}
@@ -1055,32 +1085,67 @@ function WalletModal({ wallet: w, transactions: txns, onClose, onDeposit, onWith
 
         {/* WITHDRAW */}
         {tab === 'withdraw' && (
-          <form onSubmit={doWithdraw} style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+          <form onSubmit={doWithdraw} style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
             <div style={{ background: 'rgba(22,163,74,.06)', border: '1px solid rgba(22,163,74,.2)', borderRadius: 10, padding: 12, fontSize: 13 }}>
               Available: <strong>{bal.toFixed(2)} ETB</strong>
             </div>
-            <div>
-              <label style={{ fontSize: 12, fontWeight: 700, display: 'block', marginBottom: 6 }}>Amount (ETB)</label>
-              <input type="number" min={10} max={bal} value={amount} onChange={e => setAmount(e.target.value)} style={{ width: '100%', padding: '11px 14px', borderRadius: 12, border: '1px solid var(--border)', fontSize: 16, fontWeight: 700, boxSizing: 'border-box' }} />
-            </div>
-            <div>
-              <label style={{ fontSize: 12, fontWeight: 700, display: 'block', marginBottom: 8 }}>Withdraw to</label>
-              <div style={{ display: 'flex', gap: 10 }}>
-                {PAY_METHODS.filter(p => p.id !== 'chapa').map(pm => (
-                  <label key={pm.id} style={{ flex: 1, display: 'flex', alignItems: 'center', gap: 8, padding: '12px 14px', borderRadius: 12, border: `1.5px solid ${method === pm.id ? 'var(--green)' : 'var(--border)'}`, background: method === pm.id ? 'rgba(22,163,74,.06)' : 'var(--bg)', cursor: 'pointer' }}>
-                    <input type="radio" name="wdM" checked={method === pm.id} onChange={() => setMethod(pm.id)} style={{ accentColor: 'var(--green)' }} />
-                    <span>{pm.emoji}</span>
-                    <span style={{ fontWeight: 700, fontSize: 13 }}>{pm.label}</span>
-                  </label>
-                ))}
+
+            {capabilities && !capabilities.transfersEnabled && (
+              <div style={{ background: '#fffbeb', border: '1px solid #f59e0b', borderRadius: 10, padding: 12, fontSize: 12, color: '#92400e', display: 'flex', alignItems: 'flex-start', gap: 8 }}>
+                <Icons.AlertCircle size={15} color="#d97706" style={{ flexShrink: 0, marginTop: 1 }} />
+                <span>Outward Chapa Transfers are not yet enabled on this merchant account. Requests cannot settle until merchant transfers are approved.</span>
+              </div>
+            )}
+
+            {banks.length > 0 && (
+              <div>
+                <label style={{ fontSize: 12, fontWeight: 700, display: 'block', marginBottom: 6 }}>Select Chapa Supported Bank</label>
+                <select
+                  value={bankCode}
+                  onChange={e => {
+                    const code = e.target.value;
+                    setBankCode(code);
+                    const found = banks.find(b => String(b.id) === code);
+                    if (found) setBankName(found.name || code);
+                  }}
+                  style={{ width: '100%', padding: '10px 12px', borderRadius: 12, border: '1px solid var(--border)', fontSize: 13, boxSizing: 'border-box' }}
+                >
+                  <option value="">Select bank...</option>
+                  {banks.slice(0, 30).map(b => (
+                    <option key={b.id} value={String(b.id)}>{b.name}</option>
+                  ))}
+                </select>
+              </div>
+            )}
+
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
+              <div>
+                <label style={{ fontSize: 12, fontWeight: 700, display: 'block', marginBottom: 6 }}>Bank Code (Chapa)</label>
+                <input value={bankCode} onChange={e => setBankCode(e.target.value)} placeholder="e.g. 946" style={{ width: '100%', padding: '10px 12px', borderRadius: 12, border: '1px solid var(--border)', fontSize: 13, boxSizing: 'border-box' }} />
+              </div>
+              <div>
+                <label style={{ fontSize: 12, fontWeight: 700, display: 'block', marginBottom: 6 }}>Bank Name</label>
+                <input value={bankName} onChange={e => setBankName(e.target.value)} placeholder="e.g. CBE" style={{ width: '100%', padding: '10px 12px', borderRadius: 12, border: '1px solid var(--border)', fontSize: 13, boxSizing: 'border-box' }} />
               </div>
             </div>
+
             <div>
               <label style={{ fontSize: 12, fontWeight: 700, display: 'block', marginBottom: 6 }}>Account Number</label>
-              <input value={account} onChange={e => setAccount(e.target.value)} placeholder="e.g. 0911234567" style={{ width: '100%', padding: '11px 14px', borderRadius: 12, border: '1px solid var(--border)', fontSize: 14, boxSizing: 'border-box' }} />
+              <input value={account} onChange={e => setAccount(e.target.value)} placeholder="Enter beneficiary account number" style={{ width: '100%', padding: '10px 12px', borderRadius: 12, border: '1px solid var(--border)', fontSize: 13, boxSizing: 'border-box' }} />
             </div>
-            <button type="submit" disabled={busy} className="btn-primary" style={{ padding: 13, fontSize: 15, fontWeight: 800 }}>
-              {busy ? 'Processing…' : `Withdraw ${amount || 0} ETB`}
+
+            <div>
+              <label style={{ fontSize: 12, fontWeight: 700, display: 'block', marginBottom: 6 }}>Account Holder Name</label>
+              <input value={accountName} onChange={e => setAccountName(e.target.value)} placeholder="Full name on beneficiary account" style={{ width: '100%', padding: '10px 12px', borderRadius: 12, border: '1px solid var(--border)', fontSize: 13, boxSizing: 'border-box' }} />
+            </div>
+
+            <div>
+              <label style={{ fontSize: 12, fontWeight: 700, display: 'block', marginBottom: 6 }}>Withdraw Amount (Min 50 ETB)</label>
+              <input type="number" min={50} max={bal} value={amount} onChange={e => setAmount(e.target.value)} style={{ width: '100%', padding: '10px 12px', borderRadius: 12, border: '1px solid var(--border)', fontSize: 15, fontWeight: 700, boxSizing: 'border-box' }} />
+            </div>
+
+            <button type="submit" disabled={busy || (capabilities && !capabilities.transfersEnabled)} className="btn-primary" style={{ padding: 13, fontSize: 15, fontWeight: 800, opacity: (busy || (capabilities && !capabilities.transfersEnabled)) ? 0.6 : 1 }}>
+              {busy ? 'Processing…' : `Request Withdrawal (${amount || 0} ETB)`}
             </button>
           </form>
         )}
@@ -1150,16 +1215,16 @@ export default function ChallengesSection() {
     try {
       const params = new URLSearchParams(window.location.search);
       if (params.get('challenge_payment') === 'success') {
-        showToast('🎉 Challenge stake payment verified! You are officially enrolled.', 'success');
+        showToast('Challenge stake payment verified! You are officially enrolled.', 'success');
         if (reload) reload();
         window.history.replaceState({}, document.title, window.location.pathname);
       } else if (params.get('wallet_deposit') === 'success') {
-        showToast('💰 Wallet deposit confirmed! Your balance has been updated.', 'success');
+        showToast('Wallet deposit confirmed! Your balance has been updated.', 'success');
         if (reload) reload();
         window.history.replaceState({}, document.title, window.location.pathname);
       } else if (params.get('payment_status') === 'failed') {
         const err = params.get('error') || 'Payment verification failed';
-        showToast(`❌ ${err}`, 'error');
+        showToast(err, 'error');
         window.history.replaceState({}, document.title, window.location.pathname);
       }
     } catch (e) {
@@ -1189,7 +1254,7 @@ export default function ChallengesSection() {
     setJoiningId(null);
 
     if (res.success) {
-      showToast(`✅ Joined "${ch.title}"!`, 'success');
+      showToast(`Joined "${ch.title}"`, 'success');
       window.dispatchEvent(new CustomEvent('nuracare:challenge_joined', { detail: { challengeId: ch.id } }));
     } else {
       showToast(res.error || 'Could not join', 'error');
@@ -1275,7 +1340,7 @@ export default function ChallengesSection() {
 
       {/* ── FREE / STAKED TOGGLE ── */}
       <div style={{ display:'flex', background:'var(--white,#fff)', border:'1px solid var(--border)', borderRadius:12, padding:4, width:'fit-content', gap:4 }}>
-        {[{v:'all',l:'All Formats'},{v:'free',l:'🆓 Free (XP)'},{v:'staked',l:'💰 Staked (ETB)'}].map(f=>(
+        {[{v:'all',l:'All Formats'},{v:'free',l:'Free (XP)'},{v:'staked',l:'Staked (ETB)'}].map(f=>(
           <button key={f.v} onClick={()=>setStakeFilter(f.v)} style={{ padding:'7px 14px', borderRadius:8, border:'none', background:stakeFilter===f.v?'var(--green)':'transparent', color:stakeFilter===f.v?'#fff':'var(--text-muted)', fontWeight:700, fontSize:12, cursor:'pointer' }}>
             {f.l}
           </button>
@@ -1373,7 +1438,7 @@ export default function ChallengesSection() {
           onClose={(joined) => {
             setCheckoutChallenge(null);
             if (joined) {
-              showToast(`✅ Successfully enrolled in "${checkoutChallenge.title}"!`, 'success');
+              showToast(`Successfully enrolled in "${checkoutChallenge.title}"`, 'success');
               if (reload) reload();
               window.dispatchEvent(new CustomEvent('nuracare:challenge_joined', { detail: { challengeId: checkoutChallenge.id } }));
             }

@@ -209,8 +209,8 @@ export default function DownloadAppModal({ isOpen = true, onClose }) {
                 <p style={{ margin: 0, fontSize: '12px', color: '#64748b', lineHeight: '1.45', marginBottom: '8px' }}>
                   Complete standalone app bundle. Works on all Android 10 - 15 devices (Samsung, Xiaomi, Tecno, etc.).
                 </p>
-                <div style={{ fontSize: '11px', color: '#15803d', background: '#dcfce7', padding: '4px 8px', borderRadius: '6px', display: 'inline-block', fontWeight: 600, border: '1px solid #86efac' }}>
-                  📦 {apkFileName} • {apkSizeLabel}
+                <div style={{ fontSize: '11px', color: '#15803d', background: '#dcfce7', padding: '4px 8px', borderRadius: '6px', display: 'inline-flex', alignItems: 'center', gap: 6, fontWeight: 600, border: '1px solid #86efac' }}>
+                  <Icons.Package size={12} /> {apkFileName} · {apkSizeLabel}
                 </div>
               </div>
             </div>

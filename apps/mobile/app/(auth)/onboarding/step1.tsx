@@ -128,7 +128,7 @@ export default function OnboardingStep1() {
                 onPress={() => setGender('female')}
               >
                 <Text style={[styles.chipText, { color: theme.textSecondary }, gender === 'female' && { color: theme.accent, fontWeight: '800' }]}>
-                  👩 Female
+                  Female
                 </Text>
               </TouchableOpacity>
               <TouchableOpacity
@@ -136,7 +136,7 @@ export default function OnboardingStep1() {
                 onPress={() => setGender('male')}
               >
                 <Text style={[styles.chipText, { color: theme.textSecondary }, gender === 'male' && { color: theme.accent, fontWeight: '800' }]}>
-                  👨 Male
+                  Male
                 </Text>
               </TouchableOpacity>
             </View>

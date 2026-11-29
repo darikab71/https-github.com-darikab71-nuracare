@@ -19,7 +19,12 @@ import {
   Sparkles,
   Info,
   ChevronRight,
-  X
+  X,
+  Brain,
+  BellOff,
+  Footprints,
+  Coffee,
+  FlaskConical
 } from 'lucide-react-native';
 import {
   evaluateBurnoutAndRecovery,
@@ -116,37 +121,37 @@ export default function BurnoutRecoveryHub() {
 
       <View style={styles.needGrid}>
         <TouchableOpacity style={styles.needBtn} onPress={() => handleOpenIntervention('rest')}>
-          <Text style={styles.needEmoji}>😴</Text>
+          <Moon size={20} color="#6366f1" style={{ marginBottom: 4 }} />
           <Text style={styles.needLabel}>Rest</Text>
           <Text style={styles.needTime}>15 min</Text>
         </TouchableOpacity>
 
         <TouchableOpacity style={styles.needBtn} onPress={() => handleOpenIntervention('clear_head')}>
-          <Text style={styles.needEmoji}>🧠</Text>
+          <Brain size={20} color="#0ea5e9" style={{ marginBottom: 4 }} />
           <Text style={styles.needLabel}>Clear Head</Text>
           <Text style={styles.needTime}>3 min</Text>
         </TouchableOpacity>
 
         <TouchableOpacity style={styles.needBtn} onPress={() => handleOpenIntervention('offline')}>
-          <Text style={styles.needEmoji}>📵</Text>
+          <BellOff size={20} color="#4338ca" style={{ marginBottom: 4 }} />
           <Text style={styles.needLabel}>Off Phone</Text>
           <Text style={styles.needTime}>10 min</Text>
         </TouchableOpacity>
 
         <TouchableOpacity style={styles.needBtn} onPress={() => handleOpenIntervention('move')}>
-          <Text style={styles.needEmoji}>💪</Text>
+          <Footprints size={20} color="#16a34a" style={{ marginBottom: 4 }} />
           <Text style={styles.needLabel}>Move Body</Text>
           <Text style={styles.needTime}>5 min</Text>
         </TouchableOpacity>
 
         <TouchableOpacity style={styles.needBtn} onPress={() => handleOpenIntervention('connect')}>
-          <Text style={styles.needEmoji}>💬</Text>
+          <MessageCircle size={20} color="#ec4899" style={{ marginBottom: 4 }} />
           <Text style={styles.needLabel}>Connect</Text>
           <Text style={styles.needTime}>2 min</Text>
         </TouchableOpacity>
 
         <TouchableOpacity style={styles.needBtn} onPress={() => handleOpenIntervention('wind_down')}>
-          <Text style={styles.needEmoji}>🌙</Text>
+          <Coffee size={20} color="#f59e0b" style={{ marginBottom: 4 }} />
           <Text style={styles.needLabel}>Wind Down</Text>
           <Text style={styles.needTime}>10 min</Text>
         </TouchableOpacity>
@@ -226,8 +231,9 @@ export default function BurnoutRecoveryHub() {
               </TouchableOpacity>
             </View>
 
-            <View style={styles.scienceBadge}>
-              <Text style={styles.scienceText}>🔬 {activeIntervention?.scienceRationale}</Text>
+            <View style={[styles.scienceBadge, { flexDirection: 'row', alignItems: 'center', gap: 6 }]}>
+              <FlaskConical size={14} color="#475569" />
+              <Text style={[styles.scienceText, { flex: 1 }]}>{activeIntervention?.scienceRationale}</Text>
             </View>
 
             <Text style={styles.stepsHeading}>Simple Steps (No pressure, just breathe):</Text>

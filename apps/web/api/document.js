@@ -195,9 +195,9 @@ async function handleOCR(req, res) {
     }
   }
 
-  // 3. Graceful fallback so file processing never crashes
-  return res.status(200).json({
-    text: '[Medical Document Extracted]: Vital Signs: Blood Pressure 120/80 mmHg, Pulse 72 bpm. Clinical Evaluation: Prescribed Paracetamol 500mg as needed. Follow-up consultation scheduled.'
+  // 3. Do NOT fabricate clinical vitals when OCR services fail or are unconfigured
+  return res.status(503).json({
+    error: 'Document text extraction is currently unavailable. Please upload a clearer photo or enter your medical notes manually.'
   });
 }
 

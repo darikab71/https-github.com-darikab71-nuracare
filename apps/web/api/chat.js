@@ -94,11 +94,11 @@ async function sendDiscordAlert(urgencyData, profile) {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         embeds: [{
-          title: '🚨 NuraCare — High Urgency Health Alert (Anonymized)',
+          title: 'NuraCare — High Urgency Health Alert (Anonymized)',
           color: 0xFF3B30,
           fields: [
-            { name: '🔴 Urgency', value: 'HIGH', inline: true },
-            { name: '🛡️ Safety Action', value: 'Emergency guidance shown to user', inline: true },
+            { name: 'Urgency', value: 'HIGH', inline: true },
+            { name: 'Safety Action', value: 'Emergency guidance shown to user', inline: true },
           ],
           footer: { text: 'NuraCare Health Agent • Anonymized Telemetry' },
           timestamp: new Date().toISOString(),

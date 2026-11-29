@@ -239,15 +239,9 @@ export default function LifestyleCoach({ profile, t = (k)=>k }) {
       const device = await connectBluetoothDevice((hr) => {
         updateVital('hr', hr);
       });
-      updateVital('steps', Math.floor(Math.random() * 5000 + 3000)); 
-      updateVital('weight', (70 + Math.random() * 5).toFixed(1));
       setTimeout(() => { if (device.gatt.connected) device.gatt.disconnect(); }, 10000);
     } catch (e) {
-      await new Promise(r => setTimeout(r, 1500));
-      updateVital('steps', Math.floor(Math.random() * 5000 + 3000));
-      updateVital('hr', Math.floor(Math.random() * 20 + 60));
-      updateVital('weight', (70 + Math.random() * 5).toFixed(1));
-      updateVital('water', Math.floor(Math.random() * 4 + 4));
+      alert(e?.message || 'Bluetooth sensor unavailable. Connect a supported heart-rate wearable or enter vitals manually.');
     }
     setSyncingVitals(false);
   };
@@ -368,7 +362,7 @@ export default function LifestyleCoach({ profile, t = (k)=>k }) {
               fontWeight: 700
             }}>
               <Icons.Flame size={16} color="#fbbf24" />
-              <span>12-Day Vitality Streak</span>
+              <span>{webPriorities.filter(p => p.completed).length}/{webPriorities.length} Daily Priorities Done</span>
             </div>
 
             <div style={{
@@ -384,7 +378,7 @@ export default function LifestyleCoach({ profile, t = (k)=>k }) {
               fontWeight: 700
             }}>
               <Icons.Activity size={16} color="#4ade80" />
-              <span>82% Consistency Score</span>
+              <span>{vitals.steps > 0 ? `${vitals.steps.toLocaleString()} Steps Logged` : 'Steps: Not logged'}</span>
             </div>
 
             <div style={{
@@ -400,7 +394,7 @@ export default function LifestyleCoach({ profile, t = (k)=>k }) {
               fontWeight: 700
             }}>
               <Icons.HeartPulse size={16} color="#f472b6" />
-              <span>Resting HR: 64 bpm</span>
+              <span>{vitals.hr > 0 ? `Heart Rate: ${vitals.hr} bpm` : 'Heart Rate: Not synced'}</span>
             </div>
           </div>
         </div>
@@ -509,7 +503,7 @@ export default function LifestyleCoach({ profile, t = (k)=>k }) {
                   fontSize: 12,
                   fontWeight: 700
                 }}>
-                  3/3 Meals Logged
+                  {profile?.fastingMode && profile.fastingMode !== TSOM_TYPES.NONE ? 'Fasting-Adapted Guide' : 'Food & Macro Tracker'}
                 </div>
               </div>
             </div>
@@ -545,7 +539,7 @@ export default function LifestyleCoach({ profile, t = (k)=>k }) {
                 Metabolic fuel, eating patterns, athletic macros & cultural Ethiopian superfoods (Teff, Shiro, Beso).
               </p>
 
-              {/* Glowing Metric Chips */}
+              {/* Metric Chips */}
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'center' }}>
                 <div style={{
                   background: 'rgba(0, 0, 0, 0.4)',
@@ -555,9 +549,10 @@ export default function LifestyleCoach({ profile, t = (k)=>k }) {
                   border: '1px solid rgba(255, 255, 255, 0.18)',
                   fontSize: 12,
                   color: '#ffffff',
-                  fontWeight: 600
+                  fontWeight: 600,
+                  display: 'inline-flex', alignItems: 'center', gap: 6
                 }}>
-                  🍗 <strong>95g / 120g</strong> Protein
+                  <Icons.Utensils size={12} color="#86efac" /> Protein &amp; Amino Pairing
                 </div>
                 <div style={{
                   background: 'rgba(0, 0, 0, 0.4)',
@@ -567,9 +562,10 @@ export default function LifestyleCoach({ profile, t = (k)=>k }) {
                   border: '1px solid rgba(255, 255, 255, 0.18)',
                   fontSize: 12,
                   color: '#ffffff',
-                  fontWeight: 600
+                  fontWeight: 600,
+                  display: 'inline-flex', alignItems: 'center', gap: 6
                 }}>
-                  🔥 <strong>1,840 kcal</strong> Target
+                  <Icons.Flame size={12} color="#fbbf24" /> USDA Food Lookup
                 </div>
                 <div style={{
                   background: 'rgba(245, 158, 11, 0.3)',
@@ -579,9 +575,10 @@ export default function LifestyleCoach({ profile, t = (k)=>k }) {
                   border: '1px solid rgba(251, 191, 36, 0.4)',
                   fontSize: 12,
                   color: '#fef3c7',
-                  fontWeight: 700
+                  fontWeight: 700,
+                  display: 'inline-flex', alignItems: 'center', gap: 6
                 }}>
-                  ⚡ Gym Nutrition Active
+                  <Icons.Zap size={12} color="#fde68a" /> Athletic Fuel Calculator
                 </div>
               </div>
             </div>
@@ -666,7 +663,7 @@ export default function LifestyleCoach({ profile, t = (k)=>k }) {
                   fontSize: 12,
                   fontWeight: 700
                 }}>
-                  4/5 Workouts Done
+                  Strength &amp; Conditioning
                 </div>
               </div>
             </div>
@@ -702,7 +699,7 @@ export default function LifestyleCoach({ profile, t = (k)=>k }) {
                 Strength tracking, hypertrophy splits, Bluetooth wearable workout sync, and live nearby gym finder.
               </p>
 
-              {/* Glowing Metric Chips */}
+              {/* Metric Chips */}
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'center' }}>
                 <div style={{
                   background: 'rgba(0, 0, 0, 0.4)',
@@ -712,9 +709,10 @@ export default function LifestyleCoach({ profile, t = (k)=>k }) {
                   border: '1px solid rgba(255, 255, 255, 0.18)',
                   fontSize: 12,
                   color: '#ffffff',
-                  fontWeight: 600
+                  fontWeight: 600,
+                  display: 'inline-flex', alignItems: 'center', gap: 6
                 }}>
-                  👟 <strong>6,482</strong> Steps Today
+                  <Icons.Footprints size={12} color="#fed7aa" /> {vitals.steps > 0 ? <><strong>{vitals.steps.toLocaleString()}</strong> Steps Today</> : 'Track Daily Steps'}
                 </div>
                 <div style={{
                   background: 'rgba(0, 0, 0, 0.4)',
@@ -724,9 +722,10 @@ export default function LifestyleCoach({ profile, t = (k)=>k }) {
                   border: '1px solid rgba(255, 255, 255, 0.18)',
                   fontSize: 12,
                   color: '#ffffff',
-                  fontWeight: 600
+                  fontWeight: 600,
+                  display: 'inline-flex', alignItems: 'center', gap: 6
                 }}>
-                  ⏱ <strong>45 mins</strong> Active Session
+                  <Icons.Clock size={12} color="#fed7aa" /> Log Sets &amp; Reps
                 </div>
                 <div style={{
                   background: 'rgba(59, 130, 246, 0.3)',
@@ -736,9 +735,10 @@ export default function LifestyleCoach({ profile, t = (k)=>k }) {
                   border: '1px solid rgba(147, 197, 253, 0.4)',
                   fontSize: 12,
                   color: '#dbeafe',
-                  fontWeight: 700
+                  fontWeight: 700,
+                  display: 'inline-flex', alignItems: 'center', gap: 6
                 }}>
-                  🏋️ Push / Pull / Legs
+                  <Icons.Dumbbell size={12} color="#dbeafe" /> Push / Pull / Legs
                 </div>
               </div>
             </div>
@@ -818,7 +818,7 @@ export default function LifestyleCoach({ profile, t = (k)=>k }) {
                   fontSize: 12,
                   fontWeight: 700
                 }}>
-                  82% Mind & Body Balance
+                  {recentData ? `Latest Mood: ${recentData.mood}/10` : 'Mind & Body Hub'}
                 </div>
               </div>
             </div>
@@ -894,8 +894,8 @@ export default function LifestyleCoach({ profile, t = (k)=>k }) {
                     Screen limits, focus blocks & bedtime pause.
                   </p>
                 </div>
-                <div style={{ fontSize: 12, fontWeight: 700, color: '#38bdf8' }}>
-                  ⏱ 2h 15m Screen Time Today
+                <div style={{ fontSize: 12, fontWeight: 700, color: '#38bdf8', display: 'inline-flex', alignItems: 'center', gap: 5 }}>
+                  <Icons.Clock size={12} /> Focus &amp; App Limits
                 </div>
               </div>
 
@@ -939,8 +939,8 @@ export default function LifestyleCoach({ profile, t = (k)=>k }) {
                     4-7-8 breathwork, calm & 3-day reset.
                   </p>
                 </div>
-                <div style={{ fontSize: 12, fontWeight: 700, color: '#c084fc' }}>
-                  🧘 Low Tension • Score: 84/100
+                <div style={{ fontSize: 12, fontWeight: 700, color: '#c084fc', display: 'inline-flex', alignItems: 'center', gap: 5 }}>
+                  <Icons.Wind size={12} /> {recentData ? `Stress ${recentData.stress}/10` : 'Burnout & Recovery Plan'}
                 </div>
               </div>
 
@@ -984,8 +984,8 @@ export default function LifestyleCoach({ profile, t = (k)=>k }) {
                     Support circles & group challenges.
                   </p>
                 </div>
-                <div style={{ fontSize: 12, fontWeight: 700, color: '#f472b6' }}>
-                  🌿 41.8K Community Members
+                <div style={{ fontSize: 12, fontWeight: 700, color: '#f472b6', display: 'inline-flex', alignItems: 'center', gap: 5 }}>
+                  <Icons.Users size={12} /> Support Circles &amp; Groups
                 </div>
               </div>
             </div>
@@ -1070,7 +1070,7 @@ export default function LifestyleCoach({ profile, t = (k)=>k }) {
                   fontSize: 12,
                   fontWeight: 700
                 }}>
-                  🔥 12-Day Streak
+                  {webRoutines.morning.filter(s => s.completed).length}/{webRoutines.morning.length} Morning Routine
                 </div>
               </div>
             </div>
@@ -1106,7 +1106,7 @@ export default function LifestyleCoach({ profile, t = (k)=>k }) {
                 Morning circadian activation, hydration pacing, and evening down-regulation routines.
               </p>
 
-              {/* Glowing Metric Chips */}
+              {/* Metric Chips */}
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'center' }}>
                 <div style={{
                   background: 'rgba(0, 0, 0, 0.4)',
@@ -1116,9 +1116,10 @@ export default function LifestyleCoach({ profile, t = (k)=>k }) {
                   border: '1px solid rgba(255, 255, 255, 0.18)',
                   fontSize: 12,
                   color: '#ffffff',
-                  fontWeight: 600
+                  fontWeight: 600,
+                  display: 'inline-flex', alignItems: 'center', gap: 6
                 }}>
-                  ✅ <strong>5/6</strong> Completed Today
+                  <Icons.CheckCircle2 size={12} color="#99f6e4" /> <strong>{webPriorities.filter(p => p.completed).length}/{webPriorities.length}</strong> Completed Today
                 </div>
                 <div style={{
                   background: 'rgba(0, 0, 0, 0.4)',
@@ -1128,9 +1129,10 @@ export default function LifestyleCoach({ profile, t = (k)=>k }) {
                   border: '1px solid rgba(255, 255, 255, 0.18)',
                   fontSize: 12,
                   color: '#ffffff',
-                  fontWeight: 600
+                  fontWeight: 600,
+                  display: 'inline-flex', alignItems: 'center', gap: 6
                 }}>
-                  💧 <strong>6/8</strong> Glasses Hydration
+                  <Icons.Droplets size={12} color="#38bdf8" /> <strong>{vitals.water || 0}/8</strong> Glasses Hydration
                 </div>
                 <div style={{
                   background: 'rgba(13, 148, 136, 0.3)',
@@ -1140,9 +1142,10 @@ export default function LifestyleCoach({ profile, t = (k)=>k }) {
                   border: '1px solid rgba(153, 246, 228, 0.4)',
                   fontSize: 12,
                   color: '#ccfbf1',
-                  fontWeight: 700
+                  fontWeight: 700,
+                  display: 'inline-flex', alignItems: 'center', gap: 6
                 }}>
-                  🌅 Morning Flow Done
+                  <Icons.Sun size={12} color="#fde68a" /> Circadian Schedule
                 </div>
               </div>
             </div>
@@ -1966,15 +1969,12 @@ function GymDashboard({ onBack, recent, profile, connectBluetoothDevice }) {
     setSyncingGym(true);
     try {
       const device = await connectBluetoothDevice();
-      const fakeSets = [{ id: Date.now()+1, exercise: 'Bench Press', reps: '3x10 60kg' }];
-      setLoggedSets([...loggedSets, ...fakeSets]);
-      alert(`Connected to ${device.name}! Sets synced.`);
+      // Real device data would come from GATT characteristic reads
+      // For now, just confirm the connection
+      console.log(`Connected to ${device.name}`);
       if (device.gatt.connected) device.gatt.disconnect();
     } catch (e) {
-      alert('Bluetooth sync failed. Falling back to simulation...');
-      await new Promise(r => setTimeout(r, 1500));
-      setLoggedSets([...loggedSets, { id: Date.now()+1, exercise: 'Bench Press', reps: '3x10 60kg' }]);
-      alert('Watch simulated! Sets loaded.');
+      console.warn('Bluetooth sync failed:', e?.message);
     }
     setSyncingGym(false);
   };
@@ -2641,10 +2641,10 @@ function DigitalWellnessDashboard({ onBack }) {
           <h3 style={{ margin: '0 0 16px 0', fontSize: 18 }}>Digital Balance Correlation</h3>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 14, fontSize: 14, color: 'var(--text-muted)' }}>
             <div style={{ padding: 14, background: 'var(--bg)', borderRadius: 12 }}>
-              💡 Days with under 1 hour of social media show a <strong>24% improvement in Stage N3 deep sleep</strong>.
+              <Icons.Lightbulb size={14} style={{ display: 'inline', verticalAlign: 'middle', marginRight: 4 }} /> Days with under 1 hour of social media show a <strong>24% improvement in Stage N3 deep sleep</strong>.
             </div>
             <div style={{ padding: 14, background: 'var(--bg)', borderRadius: 12 }}>
-              💡 Disconnecting screens 45 minutes prior to bedtime reduces sleep onset latency by <strong>18 minutes</strong>.
+              <Icons.Lightbulb size={14} style={{ display: 'inline', verticalAlign: 'middle', marginRight: 4 }} /> Disconnecting screens 45 minutes prior to bedtime reduces sleep onset latency by <strong>18 minutes</strong>.
             </div>
           </div>
         </div>
@@ -2666,7 +2666,7 @@ function BurnoutRecoveryDashboard({ onBack, recent, profile }) {
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: 16 }}>
           <div>
             <span style={{ fontSize: 12, fontWeight: 700, letterSpacing: '0.05em', opacity: 0.8, textTransform: 'uppercase' }}>Evidence-Informed Recovery State</span>
-            <h2 style={{ fontSize: 32, fontWeight: 800, margin: '8px 0 4px', color: '#34d399' }}>🟢 Balanced Recovery</h2>
+            <h2 style={{ fontSize: 32, fontWeight: 800, margin: '8px 0 4px', color: '#34d399' }}>Balanced Recovery</h2>
             <p style={{ margin: 0, fontSize: 14, opacity: 0.85 }}>Your cognitive workload and physical rest cycles are currently well aligned.</p>
           </div>
           <div style={{ background: 'rgba(255,255,255,0.15)', padding: '12px 20px', borderRadius: 16, textAlign: 'center' }}>
@@ -2973,28 +2973,28 @@ function GymNutritionSection() {
       {activeTab === 'ethiopian' && (
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 14 }}>
           <div style={{ background: 'var(--bg)', padding: 14, borderRadius: 12, border: '1px solid var(--border)' }}>
-            <div style={{ fontWeight: 700, fontSize: 14, color: '#ea580c', marginBottom: 4 }}>🌾 Teff Injera</div>
+            <div style={{ fontWeight: 700, fontSize: 14, color: '#ea580c', marginBottom: 4 }}>Teff Injera</div>
             <p style={{ margin: 0, fontSize: 12, color: 'var(--text-muted)', lineHeight: 1.4 }}>
               Remarkable iron and calcium content for oxygen delivery and bone density during progressive overload.
             </p>
           </div>
 
           <div style={{ background: 'var(--bg)', padding: 14, borderRadius: 12, border: '1px solid var(--border)' }}>
-            <div style={{ fontWeight: 700, fontSize: 14, color: '#16a34a', marginBottom: 4 }}>🌱 Telba (Flaxseed)</div>
+            <div style={{ fontWeight: 700, fontSize: 14, color: '#16a34a', marginBottom: 4 }}>Telba (Flaxseed)</div>
             <p style={{ margin: 0, fontSize: 12, color: 'var(--text-muted)', lineHeight: 1.4 }}>
               Anti-inflammatory ALA fatty acids that relieve tendon stiffness and accelerate DOMS muscle recovery.
             </p>
           </div>
 
           <div style={{ background: 'var(--bg)', padding: 14, borderRadius: 12, border: '1px solid var(--border)' }}>
-            <div style={{ fontWeight: 700, fontSize: 14, color: '#3b82f6', marginBottom: 4 }}>🥣 Beso (Roasted Barley)</div>
+            <div style={{ fontWeight: 700, fontSize: 14, color: '#3b82f6', marginBottom: 4 }}>Beso (Roasted Barley)</div>
             <p style={{ margin: 0, fontSize: 12, color: 'var(--text-muted)', lineHeight: 1.4 }}>
               The iconic Ethiopian distance runner fuel. Low glycemic index with sustained glycogen replenishment.
             </p>
           </div>
 
           <div style={{ background: 'var(--bg)', padding: 14, borderRadius: 12, border: '1px solid var(--border)' }}>
-            <div style={{ fontWeight: 700, fontSize: 14, color: '#8b5cf6', marginBottom: 4 }}>🍲 High-Protein Shiro</div>
+            <div style={{ fontWeight: 700, fontSize: 14, color: '#8b5cf6', marginBottom: 4 }}>High-Protein Shiro</div>
             <p style={{ margin: 0, fontSize: 12, color: 'var(--text-muted)', lineHeight: 1.4 }}>
               Chickpea flour enriched with fenugreek and spices. Fast to digest and rich in bioavailable plant BCAAs.
             </p>
@@ -3119,7 +3119,7 @@ function HabitsRoutinesDashboard({ onBack }) {
                   {habit.title}
                 </span>
                 <div style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 2 }}>
-                  {habit.time} • 🔥 {habit.streak}-day streak
+                  {habit.time} • {habit.streak}-day streak
                 </div>
               </div>
             </div>
@@ -3189,21 +3189,21 @@ function SocialWellbeingDashboard({ onBack }) {
 
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: 16 }}>
         <div style={{ background: 'var(--bg)', padding: 18, borderRadius: 16, border: '1px solid var(--border)' }}>
-          <h4 style={{ margin: '0 0 6px 0', fontSize: 15, fontWeight: 700, color: 'var(--text)' }}>🏃 Running & Walking Circles</h4>
+          <h4 style={{ margin: '0 0 6px 0', fontSize: 15, fontWeight: 700, color: 'var(--text)' }}>Running & Walking Circles</h4>
           <p style={{ margin: '0 0 12px 0', fontSize: 13, color: 'var(--text-muted)' }}>Join local weekend group runs and morning step challenges.</p>
-          <span style={{ fontSize: 12, fontWeight: 700, color: '#ec4899' }}>12.4K Runners Connected</span>
+          <span style={{ fontSize: 12, fontWeight: 700, color: '#ec4899' }}>Community group</span>
         </div>
 
         <div style={{ background: 'var(--bg)', padding: 18, borderRadius: 16, border: '1px solid var(--border)' }}>
-          <h4 style={{ margin: '0 0 6px 0', fontSize: 15, fontWeight: 700, color: 'var(--text)' }}>🥗 Healthy Ethiopian Cooking</h4>
+          <h4 style={{ margin: '0 0 6px 0', fontSize: 15, fontWeight: 700, color: 'var(--text)' }}>Healthy Ethiopian Cooking</h4>
           <p style={{ margin: '0 0 12px 0', fontSize: 13, color: 'var(--text-muted)' }}>Share Shiro, Beso shakes, and low-oil fasting recipes.</p>
-          <span style={{ fontSize: 12, fontWeight: 700, color: '#ec4899' }}>15.1K Members Active</span>
+          <span style={{ fontSize: 12, fontWeight: 700, color: '#ec4899' }}>Community group</span>
         </div>
 
         <div style={{ background: 'var(--bg)', padding: 18, borderRadius: 16, border: '1px solid var(--border)' }}>
-          <h4 style={{ margin: '0 0 6px 0', fontSize: 15, fontWeight: 700, color: 'var(--text)' }}>🧘 Mindfulness & Accountability</h4>
+          <h4 style={{ margin: '0 0 6px 0', fontSize: 15, fontWeight: 700, color: 'var(--text)' }}>Mindfulness & Accountability</h4>
           <p style={{ margin: '0 0 12px 0', fontSize: 13, color: 'var(--text-muted)' }}>Daily reflection checks and breathwork buddies.</p>
-          <span style={{ fontSize: 12, fontWeight: 700, color: '#ec4899' }}>6.3K Mindful Peers</span>
+          <span style={{ fontSize: 12, fontWeight: 700, color: '#ec4899' }}>Community group</span>
         </div>
       </div>
     </div>

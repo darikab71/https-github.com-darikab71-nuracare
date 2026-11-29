@@ -22,7 +22,9 @@ import {
   Play,
   Square,
   Lock,
-  Info
+  Info,
+  Flame,
+  Leaf
 } from 'lucide-react-native';
 import {
   getDigitalUsage,
@@ -433,7 +435,7 @@ export default function DigitalWellnessHub() {
             <View style={styles.expStatsRow}>
               <View style={styles.expStat}><Text style={styles.expVal}>+28m</Text><Text style={styles.expSub}>Est. Sleep</Text></View>
               <View style={styles.expStat}><Text style={styles.expVal}>-18%</Text><Text style={styles.expSub}>Stress</Text></View>
-              <View style={styles.expStat}><Text style={styles.expVal}>🔥 3</Text><Text style={styles.expSub}>Days Done</Text></View>
+              <View style={styles.expStat}><View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}><Flame size={14} color="#ea580c" /><Text style={styles.expVal}>3</Text></View><Text style={styles.expSub}>Days Done</Text></View>
             </View>
           </View>
         </View>
@@ -471,7 +473,7 @@ export default function DigitalWellnessHub() {
       <Modal visible={showPausePreview} transparent animationType="fade">
         <View style={styles.modalBackdrop}>
           <View style={styles.pauseModalBox}>
-            <Text style={styles.pauseModalEmoji}>🌿</Text>
+            <View style={{ alignItems: 'center', marginBottom: 8 }}><Leaf size={28} color="#15803d" /></View>
             <Text style={styles.pauseModalTitle}>Before you open TikTok...</Text>
             <Text style={styles.pauseModalSub}>Why are you opening it right now?</Text>
 

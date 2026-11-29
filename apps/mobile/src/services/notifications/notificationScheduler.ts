@@ -71,7 +71,7 @@ class NotificationScheduler {
               if (!isNaN(hours) && !isNaN(minutes)) {
                 await Notifications.scheduleNotificationAsync({
                   content: {
-                    title: `💊 Medication Reminder: ${item.name}`,
+                    title: `Medication Reminder: ${item.name}`,
                     body: `Time to take ${item.dosage}${item.instructions ? ` • ${item.instructions}` : ''}`,
                     sound: true,
                     data: { medicationId: item.id, time: timeStr },
@@ -140,13 +140,13 @@ class NotificationScheduler {
     const currency = opts.currency || 'ETB';
 
     const contentMap: Record<string, { title: string; body: string }> = {
-      join:              { title: '🏆 Challenge Joined!',        body: `You're now part of "${opts.challengeTitle}". Day 1 starts now!` },
-      start:             { title: '🚀 Challenge Started!',       body: `"${opts.challengeTitle}" is now live. Complete today's goal!` },
-      streak:            { title: `🔥 ${opts.streakDays}-Day Streak!`, body: `Amazing! You've hit a ${opts.streakDays}-day streak on "${opts.challengeTitle}". Keep it up!` },
-      expiry_warning:    { title: '⏰ Challenge Ending Soon',    body: `"${opts.challengeTitle}" ends in 24 hours. Submit your final verification!` },
-      settlement_won:    { title: '🎉 You Won!',                 body: `Congrats! You earned ${opts.payoutAmount} ${currency} from "${opts.challengeTitle}". Check your wallet.` },
-      settlement_no_win: { title: '🏁 Challenge Completed',     body: `"${opts.challengeTitle}" has ended. Check the leaderboard for final results.` },
-      dispute:           { title: '⚠️ Dispute Filed',           body: `A dispute has been filed regarding your session in "${opts.challengeTitle}". Our team will review it.` },
+      join:              { title: 'Challenge Joined',        body: `You're now part of "${opts.challengeTitle}". Day 1 starts now.` },
+      start:             { title: 'Challenge Started',       body: `"${opts.challengeTitle}" is now live. Complete today's goal.` },
+      streak:            { title: `${opts.streakDays}-Day Streak`, body: `You've hit a ${opts.streakDays}-day streak on "${opts.challengeTitle}".` },
+      expiry_warning:    { title: 'Challenge Ending Soon',    body: `"${opts.challengeTitle}" ends in 24 hours. Submit your final verification.` },
+      settlement_won:    { title: 'Challenge Payout Earned', body: `You earned ${opts.payoutAmount} ${currency} from "${opts.challengeTitle}". Check your wallet.` },
+      settlement_no_win: { title: 'Challenge Completed',     body: `"${opts.challengeTitle}" has ended. Check the leaderboard for final results.` },
+      dispute:           { title: 'Dispute Filed',           body: `A dispute has been filed regarding your session in "${opts.challengeTitle}". Our team will review it.` },
     };
 
     const content = contentMap[opts.type];
@@ -191,7 +191,7 @@ class NotificationScheduler {
 
       await Notifications.scheduleNotificationAsync({
         content: {
-          title: '💪 Daily Challenge Reminder',
+          title: 'Daily Challenge Reminder',
           body: `Don't forget to complete today's goal for "${opts.challengeTitle}"!`,
           sound: true,
           data: { challengeId: opts.challengeId },

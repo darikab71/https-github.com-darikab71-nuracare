@@ -183,7 +183,7 @@ export const discoveryData = {
 
 export const chatFlow = [
   {
-    question: "Hi there 🌿 What's bothering you today?",
+    question: "Hello. What symptoms or health questions can I help with today?",
     options: ["Headache", "Stomach Pain", "Fatigue", "Cold / Flu symptoms"],
     field: "symptom"
   },

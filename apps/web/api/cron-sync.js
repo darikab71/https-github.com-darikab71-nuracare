@@ -8,8 +8,11 @@ export default async function handler(req, res) {
     return res.status(401).json({ error: 'Unauthorized: Valid CRON_SECRET bearer token required' });
   }
 
-  const supabaseUrl = process.env.VITE_SUPABASE_URL;
-  const supabaseKey = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.VITE_SUPABASE_ANON_KEY;
+  const supabaseUrl = process.env.VITE_SUPABASE_URL || process.env.SUPABASE_URL;
+  const supabaseKey = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_SERVICE_KEY;
+  if (!supabaseUrl || !supabaseKey) {
+    return res.status(500).json({ error: 'Missing Supabase server credentials' });
+  }
   const supabase = createClient(supabaseUrl, supabaseKey);
 
   try {
@@ -36,7 +39,7 @@ export default async function handler(req, res) {
         syncPromises.push(
           fetch(`${baseUrl}/api/fitbit-sync`, {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
+            headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${expectedSecret}` },
             body: JSON.stringify({ userId: profile.id, background: true })
           }).catch(err => console.error(`Failed fitbit cron sync for ${profile.id}`, err))
         );
@@ -46,7 +49,7 @@ export default async function handler(req, res) {
         syncPromises.push(
           fetch(`${baseUrl}/api/oura-sync`, {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
+            headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${expectedSecret}` },
             body: JSON.stringify({ userId: profile.id, background: true })
           }).catch(err => console.error(`Failed oura cron sync for ${profile.id}`, err))
         );

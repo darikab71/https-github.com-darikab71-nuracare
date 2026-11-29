@@ -172,7 +172,9 @@ export default function CommunityGroupsHub({
                 </Text>
                 <Text style={[styles.myGroupCategory, { color: theme.textSecondary }]}>{grp.category}</Text>
                 <View style={styles.myGroupMetaRow}>
-                  <Text style={[styles.myGroupMetaText, { color: theme.textTertiary }]}>{grp.membersCount} members</Text>
+                  <Text style={[styles.myGroupMetaText, { color: theme.textTertiary }]}>
+                    {grp.membersCount ? `${grp.membersCount} members` : `${grp.privacy} Group`}
+                  </Text>
                   {grp.role && (
                     <View style={styles.roleBadge}>
                       <Text style={styles.roleBadgeText}>{grp.role}</Text>
@@ -211,7 +213,7 @@ export default function CommunityGroupsHub({
                 <View style={{ flex: 1 }}>
                   <Text style={[styles.groupCardName, { color: theme.textPrimary }]}>{grp.name}</Text>
                   <Text style={[styles.groupCardMeta, { color: theme.textSecondary }]}>
-                    {grp.membersCount} members • {grp.privacy}
+                    {grp.membersCount ? `${grp.membersCount} members • ` : `${grp.category} • `}{grp.privacy}
                   </Text>
                 </View>
                 <TouchableOpacity
@@ -352,7 +354,9 @@ export default function CommunityGroupsHub({
                 <View style={styles.groupHeroMetaRow}>
                   <View style={styles.heroMetaItem}>
                     <Users size={13} color={theme.textSecondary} />
-                    <Text style={[styles.heroMetaText, { color: theme.textSecondary }]}>{selectedGroup.membersCount} members</Text>
+                    <Text style={[styles.heroMetaText, { color: theme.textSecondary }]}>
+                      {selectedGroup.membersCount ? `${selectedGroup.membersCount} members` : selectedGroup.category}
+                    </Text>
                   </View>
                   <View style={styles.heroMetaItem}>
                     <ShieldCheck size={13} color={theme.accent} />

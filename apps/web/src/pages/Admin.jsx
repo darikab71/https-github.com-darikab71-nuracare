@@ -52,8 +52,8 @@ export default function AdminDashboard({ onBack }) {
     setMaintenanceMode(nextState);
     showNotification(
       nextState
-        ? '⚠️ MAINTENANCE MODE ACTIVATED across all clients'
-        : '✅ Maintenance mode deactivated. Platform is live.'
+        ? 'Maintenance mode activated across all clients.'
+        : 'Maintenance mode deactivated. Platform is live.'
     );
   };
 

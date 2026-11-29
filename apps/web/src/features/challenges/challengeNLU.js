@@ -15,12 +15,12 @@ const VERIFICATION = {
 };
 
 const STRENGTH_LABEL = {
-  device: { label: 'Device Verified', icon: '🟢', color: '#16a34a' },
-  camera: { label: 'Camera Verified', icon: '🟢', color: '#16a34a' },
-  location: { label: 'Location Verified', icon: '🟢', color: '#16a34a' },
-  mutual: { label: 'Mutual Verified', icon: '🟢', color: '#16a34a' },
-  evidence: { label: 'Evidence Submitted', icon: '🟡', color: '#ca8a04' },
-  self_reported: { label: 'Self-Reported', icon: '🔴', color: '#dc2626' },
+  device: { label: 'Device Verified', iconName: 'Smartphone', color: '#16a34a' },
+  camera: { label: 'Camera Verified', iconName: 'Camera', color: '#16a34a' },
+  location: { label: 'Location Verified', iconName: 'MapPin', color: '#16a34a' },
+  mutual: { label: 'Mutual Verified', iconName: 'Users', color: '#16a34a' },
+  evidence: { label: 'Evidence Submitted', iconName: 'FileCheck2', color: '#ca8a04' },
+  self_reported: { label: 'Self-Reported', iconName: 'ClipboardCheck', color: '#dc2626' },
 };
 
 export function getVerificationLabel(method) {
@@ -367,15 +367,15 @@ export function parseChallenge(text) {
     '',
     ...objectives.map(o => {
       const vl = getVerificationLabel(o.verification_method);
-      return `${vl.icon} ${o.label} *(${vl.label})*`;
+      return `- ${o.label} *(${vl.label})*`;
     }),
     '',
-    `⏱ **Duration:** ${durationDays} days`,
-    `👥 **Mode:** ${mode.replace('_', ' ').replace(/\b\w/g, l => l.toUpperCase())}`,
-    `🔐 **Primary verification:** ${verLabel.icon} ${verLabel.label}`,
+    `**Duration:** ${durationDays} days`,
+    `**Mode:** ${mode.replace('_', ' ').replace(/\b\w/g, l => l.toUpperCase())}`,
+    `**Primary verification:** ${verLabel.label}`,
     isMonetary
-      ? `💰 **Entry fee:** ${entryFee} ETB per person`
-      : `🆓 **Entry:** Free`,
+      ? `**Entry fee:** ${entryFee} ETB per person`
+      : `**Entry:** Free`,
   ];
 
   return {

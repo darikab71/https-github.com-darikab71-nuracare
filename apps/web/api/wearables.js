@@ -2,8 +2,31 @@ import { createClient } from '@supabase/supabase-js';
 
 function getSupabase() {
   const url = process.env.VITE_SUPABASE_URL || process.env.SUPABASE_URL;
-  const key = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_SERVICE_KEY || process.env.VITE_SUPABASE_ANON_KEY;
-  return createClient(url, key);
+  const key = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_SERVICE_KEY;
+  if (!url || !key) {
+    throw new Error('Missing Supabase server credentials (SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY required)');
+  }
+  return createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } });
+}
+
+async function authorizeWearableAction(req, targetUserId, allowCron = false) {
+  const authHeader = req.headers.authorization || req.headers.Authorization;
+  if (!authHeader || !authHeader.startsWith('Bearer ')) {
+    return { allowed: false, status: 401, error: 'Unauthorized: Missing authorization bearer token' };
+  }
+  const token = authHeader.replace(/^Bearer\s+/i, '').trim();
+  if (allowCron && process.env.CRON_SECRET && token === process.env.CRON_SECRET) {
+    return { allowed: true, isCron: true };
+  }
+  const supabase = getSupabase();
+  const { data: { user: authUser }, error: authError } = await supabase.auth.getUser(token);
+  if (authError || !authUser) {
+    return { allowed: false, status: 401, error: 'Unauthorized: Invalid session token' };
+  }
+  if (targetUserId && authUser.id !== targetUserId) {
+    return { allowed: false, status: 403, error: 'Forbidden: Cannot access another user wearable data' };
+  }
+  return { allowed: true, userId: authUser.id };
 }
 
 // ─── Fitbit (Google Fitness) ──────────────────────────────────────────────────
@@ -90,16 +113,18 @@ async function handleFitbitCallback(req, res) {
 async function handleFitbitDisconnect(req, res) {
   if (req.method !== 'POST') return res.status(405).json({ error: 'Method Not Allowed' });
   const { userId } = req.body || {};
-  if (!userId) return res.status(400).json({ error: 'Missing userId' });
+  const authz = await authorizeWearableAction(req, userId, false);
+  if (!authz.allowed) return res.status(authz.status).json({ error: authz.error });
+  const effectiveUserId = userId || authz.userId;
 
   const supabase = getSupabase();
   try {
-    await supabase.from('wearable_tokens').delete().eq('user_id', userId).eq('provider', 'fitbit');
-    const { data: profile } = await supabase.from('profiles').select('connected_devices').eq('id', userId).single();
+    await supabase.from('wearable_tokens').delete().eq('user_id', effectiveUserId).eq('provider', 'fitbit');
+    const { data: profile } = await supabase.from('profiles').select('connected_devices').eq('id', effectiveUserId).single();
     const existingDevices = profile?.connected_devices || {};
     await supabase.from('profiles').update({
       connected_devices: { ...existingDevices, fitbit: false }
-    }).eq('id', userId);
+    }).eq('id', effectiveUserId);
 
     res.status(200).json({ success: true });
   } catch (err) {
@@ -111,14 +136,17 @@ async function handleFitbitDisconnect(req, res) {
 async function handleFitbitSync(req, res) {
   if (req.method !== 'POST') return res.status(405).json({ error: 'Method Not Allowed' });
   const { userId } = req.body || {};
-  if (!userId) return res.status(400).json({ error: 'Missing userId' });
+  const authz = await authorizeWearableAction(req, userId, true);
+  if (!authz.allowed) return res.status(authz.status).json({ error: authz.error });
+  const effectiveUserId = userId || authz.userId;
+  if (!effectiveUserId) return res.status(400).json({ error: 'Missing userId' });
 
   const supabase = getSupabase();
   try {
     const { data: tokenData, error: tokenError } = await supabase
       .from('wearable_tokens')
       .select('*')
-      .eq('user_id', userId)
+      .eq('user_id', effectiveUserId)
       .eq('provider', 'fitbit')
       .single();
 
@@ -174,7 +202,7 @@ async function handleFitbitSync(req, res) {
 
     const today = now.toISOString().split('T')[0];
     const reading = {
-      user_id: userId,
+      user_id: effectiveUserId,
       source: 'fitbit',
       reading_date: today,
       steps: steps > 0 ? steps : null,
@@ -276,16 +304,18 @@ async function handleOuraCallback(req, res) {
 async function handleOuraDisconnect(req, res) {
   if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' });
   const { userId } = req.body || {};
-  if (!userId) return res.status(400).json({ error: 'User ID is required' });
+  const authz = await authorizeWearableAction(req, userId, false);
+  if (!authz.allowed) return res.status(authz.status).json({ error: authz.error });
+  const effectiveUserId = userId || authz.userId;
 
   const supabase = getSupabase();
   try {
-    await supabase.from('wearable_tokens').delete().eq('user_id', userId).eq('provider', 'oura');
-    const { data: profile } = await supabase.from('profiles').select('connected_devices').eq('id', userId).single();
+    await supabase.from('wearable_tokens').delete().eq('user_id', effectiveUserId).eq('provider', 'oura');
+    const { data: profile } = await supabase.from('profiles').select('connected_devices').eq('id', effectiveUserId).single();
     if (profile && profile.connected_devices) {
       const devices = { ...profile.connected_devices };
       delete devices.oura;
-      await supabase.from('profiles').update({ connected_devices: devices }).eq('id', userId);
+      await supabase.from('profiles').update({ connected_devices: devices }).eq('id', effectiveUserId);
     }
     return res.status(200).json({ success: true });
   } catch (err) {
@@ -297,14 +327,17 @@ async function handleOuraDisconnect(req, res) {
 async function handleOuraSync(req, res) {
   if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' });
   const { userId } = req.body || {};
-  if (!userId) return res.status(400).json({ error: 'User ID is required' });
+  const authz = await authorizeWearableAction(req, userId, true);
+  if (!authz.allowed) return res.status(authz.status).json({ error: authz.error });
+  const effectiveUserId = userId || authz.userId;
+  if (!effectiveUserId) return res.status(400).json({ error: 'User ID is required' });
 
   const supabase = getSupabase();
   try {
     const { data: tokenData, error: tokenError } = await supabase
       .from('wearable_tokens')
       .select('*')
-      .eq('user_id', userId)
+      .eq('user_id', effectiveUserId)
       .eq('provider', 'oura')
       .single();
 
@@ -342,7 +375,7 @@ async function handleOuraSync(req, res) {
     const today = endDate;
 
     await supabase.from('wearable_readings').insert({
-      user_id: userId,
+      user_id: effectiveUserId,
       source: 'oura',
       reading_date: today,
       steps: steps,

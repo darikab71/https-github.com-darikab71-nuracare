@@ -8,12 +8,13 @@ import { useAuthStore } from '../src/store';
 import { useProfile } from '../src/context/ProfileContext';
 import { useAuth } from '../src/context/AuthContext';
 import { clearProfile as clearProfileStorage } from '../src/storage/profileStorage';
+import { paymentGateway } from '../src/services/payment/paymentGateway';
 
 export default function DeleteAccountScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { theme, isDark } = useTheme();
-  const { setUser } = useAuthStore();
+  const { user, setUser } = useAuthStore();
   const { clearProfile } = useProfile();
   const { signOut } = useAuth();
 
@@ -37,8 +38,16 @@ export default function DeleteAccountScreen() {
           onPress: async () => {
             setIsDeleting(true);
             try {
-              // Simulated cloud purge + local clean
-              await new Promise((resolve) => setTimeout(resolve, 1500));
+              const isCloudUser = Boolean(user && !String(user.id || '').startsWith('guest_'));
+              if (isCloudUser) {
+                const res = await paymentGateway.deleteAccount();
+                if (!res.success) {
+                  setIsDeleting(false);
+                  Alert.alert('Deletion Failed', res.error || 'Unable to erase server account right now.');
+                  return;
+                }
+              }
+
               clearProfile();
               clearProfileStorage();
               setUser(null);
@@ -51,9 +60,9 @@ export default function DeleteAccountScreen() {
                 'Your account and associated personal wellness data have been completely deleted.',
                 [{ text: 'OK', onPress: () => router.replace('/(auth)/login') }]
               );
-            } catch (err) {
+            } catch (err: any) {
               setIsDeleting(false);
-              Alert.alert('Error', 'Unable to complete deletion request. Please try again.');
+              Alert.alert('Error', err?.message || 'Unable to complete deletion request. Please try again.');
             }
           }
         }

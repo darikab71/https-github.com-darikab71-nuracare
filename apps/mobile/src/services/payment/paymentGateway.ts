@@ -9,6 +9,24 @@ const TRANSACTIONS_KEY = 'nuracare_user_transactions';
 
 const API_BASE_URL = process.env.EXPO_PUBLIC_API_URL || 'https://nuracare.pro.et';
 
+export interface ChapaBank {
+  id: number | string;
+  name: string;
+  acct_length?: number;
+  is_active?: boolean;
+  currency?: string;
+}
+
+export interface PaymentCapabilities {
+  gateway: 'chapa';
+  configured: boolean;
+  mode: 'test' | 'live' | 'unconfigured';
+  complianceApproved: boolean;
+  paymentsAvailable: boolean;
+  transfersEnabled: boolean;
+  currency: string;
+}
+
 export interface PaymentInitResult {
   success: boolean;
   checkoutUrl?: string;
@@ -111,6 +129,78 @@ export class PaymentGatewayService {
   }
 
   /**
+   * Initializes a Chapa hosted checkout session for NuraCare Subscription.
+   */
+  async initiateSubscriptionCheckout(planId: 'plus' | 'premium'): Promise<PaymentInitResult> {
+    const token = await this.getAuthToken();
+    if (!token) return { success: false, error: 'User is not authenticated. Please log in.' };
+
+    const returnUrl = Linking.createURL('/subscription-return');
+
+    try {
+      const response = await fetch(this.getApiUrl('chapa-checkout'), {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${token}`
+        },
+        body: JSON.stringify({ planId, returnUrl })
+      });
+
+      const data = await response.json();
+      if (!response.ok || !data.checkoutUrl) {
+        return { success: false, error: data.error || 'Failed to initialize subscription checkout' };
+      }
+
+      return {
+        success: true,
+        checkoutUrl: data.checkoutUrl,
+        merchantReference: data.merchantReference,
+        orderId: data.orderId,
+        amount: data.amount,
+        currency: data.currency
+      };
+    } catch (err: any) {
+      return { success: false, error: err.message || 'Network error connecting to payment gateway' };
+    }
+  }
+
+  /**
+   * Requests an outward bank withdrawal via Chapa Transfers API.
+   */
+  async requestWithdrawal(params: {
+    amount: number;
+    bankCode: string;
+    bankName: string;
+    accountNumber: string;
+    accountName: string;
+  }): Promise<{ success: boolean; status?: string; reference?: string; error?: string }> {
+    const token = await this.getAuthToken();
+    if (!token) return { success: false, error: 'User is not authenticated. Please log in.' };
+
+    try {
+      const response = await fetch(this.getApiUrl('wallet-withdraw'), {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${token}`
+        },
+        body: JSON.stringify(params)
+      });
+
+      const data = await response.json();
+      if (!response.ok || !data.success) {
+        return { success: false, error: data.error || 'Withdrawal request could not be processed' };
+      }
+
+      await this.syncWallet();
+      return { success: true, status: data.status, reference: data.reference };
+    } catch (err: any) {
+      return { success: false, error: err.message || 'Network error requesting withdrawal' };
+    }
+  }
+
+  /**
    * Pays challenge stake directly from existing wallet balance via atomic Supabase RPC.
    */
   async payChallengeFromWallet(challengeId: string): Promise<{ success: boolean; error?: string; result?: any }> {
@@ -188,6 +278,114 @@ export class PaymentGatewayService {
       status: 'pending',
       error: 'Payment verification is still pending on the network.'
     };
+  }
+
+  /**
+   * Queries gateway capabilities & compliance gate state.
+   */
+  async getCapabilities(): Promise<PaymentCapabilities | null> {
+    try {
+      const response = await fetch(this.getApiUrl('capabilities'));
+      if (!response.ok) return null;
+      return await response.json();
+    } catch {
+      return null;
+    }
+  }
+
+  /**
+   * Lists Chapa-supported transfer banks/wallets from GET /v1/banks.
+   */
+  async getSupportedBanks(): Promise<ChapaBank[]> {
+    try {
+      const response = await fetch(this.getApiUrl('chapa-banks'));
+      if (!response.ok) return [];
+      const data = await response.json();
+      const list = Array.isArray(data?.data) ? data.data : Array.isArray(data) ? data : [];
+      return list.filter((b: any) => b && (b.is_active === undefined || b.is_active));
+    } catch {
+      return [];
+    }
+  }
+
+  /**
+   * Permanently deletes the authenticated user's account and health records via server endpoint.
+   */
+  async deleteAccount(): Promise<{ success: boolean; error?: string }> {
+    const token = await this.getAuthToken();
+    if (!token) {
+      return { success: false, error: 'You must be signed in to permanently delete a cloud account.' };
+    }
+
+    try {
+      const response = await fetch(`${API_BASE_URL}/api/delete-account`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${token}`,
+        },
+      });
+      const data = await response.json();
+      if (!response.ok || !data.success) {
+        return { success: false, error: data.error || 'Server account deletion failed' };
+      }
+      storage.delete(WALLET_KEY);
+      storage.delete(TRANSACTIONS_KEY);
+      return { success: true };
+    } catch (err: any) {
+      return { success: false, error: err.message || 'Network error deleting account' };
+    }
+  }
+
+  /**
+   * Fetches the user's transaction history from Supabase.
+   */
+  async getTransactionHistory(limit: number = 50): Promise<WalletTransaction[]> {
+    try {
+      const { data: { session } } = await supabase.auth.getSession();
+      if (!session?.user?.id) return [];
+
+      const { data, error } = await supabase
+        .from('wallet_transactions')
+        .select('*')
+        .eq('user_id', session.user.id)
+        .order('created_at', { ascending: false })
+        .limit(limit);
+
+      if (error) {
+        console.warn('[PaymentGateway] Failed to fetch transaction history:', error.message);
+        return [];
+      }
+
+      const mapTxType = (t: string): WalletTransaction['type'] => {
+        if (t === 'prize_payout' || t === 'payout') return 'payout';
+        if (t === 'stake_entry' || t === 'entry_fee') return 'entry_fee';
+        if (t === 'deposit' || t === 'creator_reward' || t === 'points_credit' || t === 'refund' || t === 'withdrawal') {
+          return t;
+        }
+        return 'points_credit';
+      };
+
+      const mapped: WalletTransaction[] = (data || []).map((row: any) => ({
+        id: row.id,
+        userId: row.user_id || session.user.id,
+        type: mapTxType(row.type),
+        amount: parseFloat(row.amount || 0),
+        currency: row.currency || 'ETB',
+        challengeId: row.challenge_id || undefined,
+        status: row.status || 'completed',
+        referenceId: row.reference_id || row.id,
+        notes: row.notes || undefined,
+        createdAt: row.created_at || new Date().toISOString(),
+      }));
+
+      storage.set(TRANSACTIONS_KEY, JSON.stringify(mapped));
+      return mapped;
+    } catch (err) {
+      console.warn('[PaymentGateway] Transaction history fetch failed:', err);
+      const cached = storage.getString(TRANSACTIONS_KEY);
+      return cached ? JSON.parse(cached) : [];
+    }
   }
 
   /**

@@ -406,7 +406,7 @@ export class ChallengeEngine {
       userId,
       userName: 'You',
       eventType: 'session_verified',
-      title: `Verified ${finalValue} ${target.verificationMethod === 'camera' ? 'reps' : 'units'}! Day completed ✓`,
+      title: `Verified ${finalValue} ${target.verificationMethod === 'camera' ? 'reps' : 'units'}. Day completed`,
       createdAt: new Date().toISOString()
     });
 
@@ -448,41 +448,7 @@ export class ChallengeEngine {
       }
     } catch {}
 
-    // Local fallback participants
-    return [
-      {
-        id: 'p_you',
-        userId: 'you',
-        name: 'You',
-        avatarColor: '#16a34a',
-        status: 'active',
-        currentDay: 5,
-        progressPercentage: 82,
-        streak: 5,
-        bestStreak: 5,
-        completedDays: [1, 2, 3, 4, 5],
-        rank: 1,
-        stakeAmount: 100,
-        payoutAmount: 0,
-        isVerified: true
-      },
-      {
-        id: 'p_2',
-        userId: 'michael',
-        name: 'Michael T.',
-        avatarColor: '#ea580c',
-        status: 'active',
-        currentDay: 5,
-        progressPercentage: 78,
-        streak: 4,
-        bestStreak: 4,
-        completedDays: [1, 2, 3, 4],
-        rank: 2,
-        stakeAmount: 100,
-        payoutAmount: 0,
-        isVerified: true
-      }
-    ];
+    return [];
   }
 
   /**
@@ -518,28 +484,31 @@ export class ChallengeEngine {
   }
 
   /**
-   * Wallet & Financial Ledger Management
+   * Wallet & Financial Ledger Management (Authoritative balance comes from Supabase;
+   * local fallback is strictly 0.00 ETB so unverified money is never invented.)
    */
   getWallet(userId?: string): WalletAccount {
     const raw = storage.getString(WALLET_KEY);
     if (raw) {
       try {
-        return JSON.parse(raw);
+        const parsed = JSON.parse(raw);
+        if (parsed && typeof parsed.withdrawableBalance === 'number') {
+          return parsed;
+        }
       } catch {}
     }
-    const defaultWallet: WalletAccount = {
-      userId: userId || 'local_user',
+    const zeroWallet: WalletAccount = {
+      userId: userId || '',
       currency: 'ETB',
-      withdrawableBalance: 420.00,
-      challengeWinnings: 350.00,
-      creatorRewards: 70.00,
-      pendingRewards: 100.00,
-      nuraPoints: 850,
-      xp: 1240,
+      withdrawableBalance: 0,
+      challengeWinnings: 0,
+      creatorRewards: 0,
+      pendingRewards: 0,
+      nuraPoints: 0,
+      xp: 0,
       updatedAt: new Date().toISOString()
     };
-    storage.set(WALLET_KEY, JSON.stringify(defaultWallet));
-    return defaultWallet;
+    return zeroWallet;
   }
 
   creditRewards(userId?: string, points: number = 50, xp: number = 100): WalletAccount {

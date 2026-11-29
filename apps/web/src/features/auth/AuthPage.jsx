@@ -146,15 +146,18 @@ function AuthPage({ setOnboardingStep, setActivePage, useAuth, saveProfile, t = 
                 border: '1px dashed var(--green)',
                 color: 'var(--green-dark)',
                 padding: '10px 18px',
-                borderRadius: '12px',
+                borderRadius: '10px',
                 fontSize: 13,
                 fontWeight: 600,
                 cursor: 'pointer',
                 width: '100%',
-                display: 'inline-block'
+                display: 'inline-flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                gap: 8
               }}
             >
-              🌱 Continue as Guest (explore all features instantly)
+              <Icons.Compass size={16} /> Continue as Guest (explore free features)
             </button>
           </div>
         </div>

@@ -1,19 +1,62 @@
 /**
- * NuraCare Admin, Telemetry & Memory API
- * Consolidated endpoint handling /api/admin, /api/analytics, and /api/memory
+ * NuraCare Admin, Telemetry, Account Erasure & Memory API
+ * Consolidated endpoint handling /api/admin, /api/analytics, /api/memory, and /api/delete-account
  */
 import { createClient } from '@supabase/supabase-js';
+import crypto from 'crypto';
 
-const CORS_HEADERS = {
-  'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
-  'Access-Control-Allow-Headers': 'Content-Type, X-Admin-Key, X-Client-Platform, X-Client-Version, Authorization',
-};
+const ALLOWED_ORIGINS = new Set([
+  'https://nuracare.pro.et',
+  'https://www.nuracare.pro.et',
+  'https://nuracare.vercel.app',
+  'http://localhost:5173',
+  'http://localhost:3000',
+  'http://127.0.0.1:5173',
+]);
+
+function applyCors(req, res) {
+  const origin = req.headers.origin;
+  if (origin && ALLOWED_ORIGINS.has(origin)) {
+    res.setHeader('Access-Control-Allow-Origin', origin);
+    res.setHeader('Vary', 'Origin');
+  }
+  res.setHeader('Access-Control-Allow-Methods', 'GET, POST, DELETE, OPTIONS');
+  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, X-Admin-Key, X-Admin-Secret, X-Client-Platform, X-Client-Version, Authorization');
+}
+
+function timingSafeEqualStr(a, b) {
+  if (!a || !b || typeof a !== 'string' || typeof b !== 'string') return false;
+  const bufA = Buffer.from(a.trim(), 'utf8');
+  const bufB = Buffer.from(b.trim(), 'utf8');
+  if (bufA.length !== bufB.length) return false;
+  return crypto.timingSafeEqual(bufA, bufB);
+}
 
 function getSupabase() {
-  const url = process.env.VITE_SUPABASE_URL || process.env.SUPABASE_URL || 'https://placeholder.supabase.co';
-  const key = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_SERVICE_KEY || process.env.VITE_SUPABASE_ANON_KEY || 'placeholder-key';
-  return createClient(url, key);
+  const url = process.env.VITE_SUPABASE_URL || process.env.SUPABASE_URL;
+  const key = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_SERVICE_KEY;
+  if (!url || !key) {
+    throw new Error('Missing server Supabase credentials (SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY required)');
+  }
+  return createClient(url, key, {
+    auth: { persistSession: false, autoRefreshToken: false },
+  });
+}
+
+async function authenticateBearer(req) {
+  const authHeader = req.headers.authorization || req.headers.Authorization;
+  if (!authHeader || !authHeader.startsWith('Bearer ')) {
+    return { error: 'Unauthorized: Missing Authorization bearer token', status: 401 };
+  }
+  const token = authHeader.replace(/^Bearer\s+/i, '').trim();
+  if (!token) return { error: 'Unauthorized: Empty bearer token', status: 401 };
+
+  const supabase = getSupabase();
+  const { data: { user }, error } = await supabase.auth.getUser(token);
+  if (error || !user) {
+    return { error: 'Unauthorized: Invalid or expired session token', status: 401 };
+  }
+  return { user, supabase };
 }
 
 // ─── Analytics Telemetry ──────────────────────────────────────────────────────
@@ -56,17 +99,21 @@ async function handleAnalytics(req, res) {
 // ─── Conversation Memory Continuity ───────────────────────────────────────────
 
 async function handleMemory(req, res) {
-  const supabase = getSupabase();
+  const auth = await authenticateBearer(req);
+  if (auth.error) return res.status(auth.status).json({ error: auth.error });
+  const { user, supabase } = auth;
 
   if (req.method === 'GET') {
-    const userId = req.query?.user_id;
-    if (!userId) return res.status(400).json({ error: 'Missing user_id query parameter' });
+    const requestedUserId = req.query?.user_id || user.id;
+    if (requestedUserId !== user.id) {
+      return res.status(403).json({ error: 'Forbidden: cannot read another user conversation memory' });
+    }
 
     try {
       const { data, error } = await supabase
         .from('sessions')
         .select('id, name, messages, updated_at')
-        .eq('user_id', userId)
+        .eq('user_id', user.id)
         .order('updated_at', { ascending: false })
         .limit(5);
 
@@ -99,8 +146,11 @@ async function handleMemory(req, res) {
 
   if (req.method === 'POST') {
     const { userId, sessionId, summary } = req.body || {};
-    if (!userId || !sessionId || !summary) {
-      return res.status(400).json({ error: 'Missing userId, sessionId, or summary' });
+    if (!sessionId || !summary) {
+      return res.status(400).json({ error: 'Missing sessionId or summary' });
+    }
+    if (userId && userId !== user.id) {
+      return res.status(403).json({ error: 'Forbidden: userId mismatch' });
     }
 
     try {
@@ -108,7 +158,7 @@ async function handleMemory(req, res) {
         .from('sessions')
         .select('messages')
         .eq('id', sessionId)
-        .eq('user_id', userId)
+        .eq('user_id', user.id)
         .single();
 
       if (session) {
@@ -121,7 +171,11 @@ async function handleMemory(req, res) {
           timestamp: new Date().toISOString()
         });
 
-        await supabase.from('sessions').update({ messages: filtered, updated_at: new Date().toISOString() }).eq('id', sessionId);
+        await supabase
+          .from('sessions')
+          .update({ messages: filtered, updated_at: new Date().toISOString() })
+          .eq('id', sessionId)
+          .eq('user_id', user.id);
       }
 
       return res.status(200).json({ success: true });
@@ -134,13 +188,72 @@ async function handleMemory(req, res) {
   return res.status(405).json({ error: 'Method not allowed' });
 }
 
+// ─── Permanent Account Deletion (Proclamation No. 1321/2024) ─────────────────
+
+async function handleDeleteAccount(req, res) {
+  if (req.method !== 'POST' && req.method !== 'DELETE') {
+    return res.status(405).json({ error: 'Method not allowed' });
+  }
+
+  const auth = await authenticateBearer(req);
+  if (auth.error) return res.status(auth.status).json({ error: auth.error });
+  const { user, supabase } = auth;
+
+  try {
+    // Block erasure only if an outward bank transfer is actively in flight
+    const { data: pendingPayouts } = await supabase
+      .from('payout_requests')
+      .select('id, status')
+      .eq('user_id', user.id)
+      .in('status', ['requested', 'pending_review', 'processing']);
+
+    if (pendingPayouts && pendingPayouts.length > 0) {
+      return res.status(409).json({
+        error: 'Cannot delete account while a withdrawal transfer is currently processing. Wait for settlement before deleting.'
+      });
+    }
+
+    const userTables = [
+      'daily_routines',
+      'habits',
+      'notifications',
+      'digital_wellbeing_profiles',
+      'nura_memories',
+      'sessions',
+      'wearable_tokens',
+      'wearable_readings',
+      'analytics_events',
+      'profiles',
+    ];
+
+    for (const table of userTables) {
+      const col = table === 'profiles' ? 'id' : 'user_id';
+      const { error: delErr } = await supabase.from(table).delete().eq(col, user.id);
+      if (delErr && delErr.code !== '42P01') {
+        console.warn(`[DeleteAccount] Table cleanup note (${table}):`, delErr.message);
+      }
+    }
+
+    const { error: authDelErr } = await supabase.auth.admin.deleteUser(user.id);
+    if (authDelErr) {
+      console.error('[DeleteAccount] Auth deletion failed:', authDelErr);
+      return res.status(500).json({ error: 'Failed to permanently delete user authentication record: ' + authDelErr.message });
+    }
+
+    return res.status(200).json({ success: true, deletedUserId: user.id });
+  } catch (err) {
+    console.error('[DeleteAccount] Error:', err);
+    return res.status(500).json({ error: 'Account deletion failed: ' + err.message });
+  }
+}
+
 // ─── Control Center & Dashboard Stats ─────────────────────────────────────────
 
 async function handleControlCenter(req, res) {
-  const adminKey = req.headers?.['x-admin-key'];
-  const configuredSecret = process.env.ADMIN_SECRET_KEY || 'nuracare-admin-2026';
-  
-  if (process.env.NODE_ENV === 'production' && adminKey !== configuredSecret && !adminKey) {
+  const adminKey = req.headers?.['x-admin-key'] || req.headers?.['x-admin-secret'];
+  const configuredSecret = process.env.NURACARE_ADMIN_SECRET || process.env.ADMIN_SECRET_KEY;
+
+  if (!configuredSecret || !timingSafeEqualStr(adminKey || '', configuredSecret)) {
     return res.status(401).json({ error: 'Unauthorized admin access' });
   }
 
@@ -148,16 +261,17 @@ async function handleControlCenter(req, res) {
 
   if (req.method === 'GET') {
     try {
-      const { data: analyticsCount } = await supabase.from('analytics_events').select('id', { count: 'exact', head: true });
+      const { count: analyticsCount } = await supabase.from('analytics_events').select('id', { count: 'exact', head: true });
       const { count: postsCount } = await supabase.from('community_posts').select('*', { count: 'exact', head: true });
 
       const stats = {
-        platformVersion: '1.0.7',
+        platformVersion: '1.0.13',
         status: 'HEALTHY',
         activeServices: {
           aiRouter: 'Operational (Groq Edge)',
           realtimeCommunity: 'Operational (Supabase WebSockets)',
           storageEngine: 'Operational (Supabase Storage)',
+          paymentsGateway: process.env.CHAPA_SECRET_KEY ? 'Configured (Chapa)' : 'Unconfigured',
           healthIntegrations: 'Operational (Fitbit & Oura Ring OAuth2)',
         },
         metrics: {
@@ -180,9 +294,7 @@ async function handleControlCenter(req, res) {
 // ─── Dispatcher ──────────────────────────────────────────────────────────────
 
 export default async function handler(req, res) {
-  res.setHeader('Access-Control-Allow-Origin', '*');
-  res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
-  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, X-Admin-Key, X-Client-Platform, X-Client-Version, Authorization');
+  applyCors(req, res);
   if (req.method === 'OPTIONS') return res.status(200).end();
 
   const action = req.query?.action || req.body?.action;
@@ -192,6 +304,9 @@ export default async function handler(req, res) {
   }
   if (action === 'memory') {
     return handleMemory(req, res);
+  }
+  if (action === 'delete-account') {
+    return handleDeleteAccount(req, res);
   }
 
   return handleControlCenter(req, res);

@@ -464,7 +464,7 @@ Only include the JSON once — after you know symptom + duration + severity.${ch
             source: 'ai_chat',
             notes: `Mentioned in chat: "${trimmed.slice(0, 120)}${trimmed.length > 120 ? '...' : ''}"`
           });
-          showToast(`📅 ${appointmentName} logged to Checkups!`, 'success');
+          showToast(`${appointmentName} logged to Checkups.`, 'success');
         }
       } catch (e) {
         console.error('Error detecting appointment from user message:', e);

@@ -145,7 +145,7 @@ export default function ProfileScreen() {
         if (ota.isAvailable) {
           await Updates.fetchUpdateAsync();
           Alert.alert(
-            '✨ Update Downloaded',
+            'Update Downloaded',
             'A new over-the-air update for NuraCare is ready to apply.',
             [
               { text: 'Later', style: 'cancel' },

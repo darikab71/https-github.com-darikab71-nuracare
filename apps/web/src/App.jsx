@@ -129,22 +129,48 @@ export default function App() {
   }, [location.pathname]);
 
   const [downloadModalOpen, setDownloadModalOpen] = useState(false);
+  const [webTheme, setWebTheme] = useState(() => localStorage.getItem('nuracare_web_theme') || 'system');
 
   useEffect(() => {
-    // Handle Payment Redirects
-    const params = new URLSearchParams(window.location.search);
-    if (params.get('payment') === 'success') {
-      showToast('Payment successful! Welcome to Premium.', 'success');
-      window.history.replaceState({}, document.title, window.location.pathname);
+    localStorage.setItem('nuracare_web_theme', webTheme);
+    const prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+    const effectiveDark = webTheme === 'dark' || (webTheme === 'system' && prefersDark);
+    document.documentElement.setAttribute('data-theme', effectiveDark ? 'dark' : 'light');
+  }, [webTheme]);
 
-      // Give local mock premium access immediately
-      if (profile) {
-        const p = { ...profile, is_premium: true };
-        setProfile(p);
-        localStorage.setItem('nuracare_profile', JSON.stringify(p));
-      }
-    } else if (params.get('payment') === 'cancel') {
-      showToast('Payment was cancelled.', 'error');
+  useEffect(() => {
+    // Verify Chapa subscription or payment redirect only against backend status endpoint
+    const params = new URLSearchParams(window.location.search);
+    const subStatus = params.get('subscription_payment');
+    const ref = params.get('ref');
+
+    if (subStatus && ref) {
+      window.history.replaceState({}, document.title, window.location.pathname);
+      (async () => {
+        try {
+          const { data: { session } } = await supabase.auth.getSession();
+          if (!session?.access_token) return;
+          const res = await fetch(`/api/payment?action=challenge-payment-status&ref=${encodeURIComponent(ref)}`, {
+            headers: { Authorization: `Bearer ${session.access_token}` },
+          });
+          const data = await res.json();
+          if (data.status === 'completed') {
+            showToast('Subscription verified and activated.', 'success');
+            if (profile) {
+              setProfile({ ...profile, is_premium: true });
+            }
+          } else if (data.status === 'failed' || data.status === 'cancelled') {
+            showToast('Subscription payment was not completed.', 'error');
+          } else {
+            showToast('Subscription payment verification is pending.', 'warning');
+          }
+        } catch {
+          showToast('Unable to verify subscription status right now.', 'error');
+        }
+      })();
+    } else if (params.get('payment_status') === 'failed') {
+      const errMsg = params.get('error') || 'Payment could not be verified.';
+      showToast(errMsg, 'error');
       window.history.replaceState({}, document.title, window.location.pathname);
     }
   }, [profile]);
@@ -323,7 +349,7 @@ export default function App() {
           <div className="hero-section">
             <div className="hero-icon-wrap"><Icons.Leaf /></div>
             <h1 className="hero-title">NuraCare</h1>
-            <p className="hero-subtitle">Your calm, natural health companion.</p>
+            <p className="hero-subtitle">Structured daily triage, fasting-aware nutrition, and clinical record continuity.</p>
 
             <div style={{ display: 'flex', gap: '14px', justifyContent: 'center', flexWrap: 'wrap', marginBottom: '24px' }}>
               <button className="btn-primary btn-large" onClick={() => {
@@ -478,7 +504,7 @@ export default function App() {
                         transition: 'all 0.2s ease',
                       }}
                     >
-                      👩 Female (Nura)
+                      <Icons.User size={16} /> Female (Nura)
                     </button>
                     <button
                       type="button"
@@ -498,7 +524,7 @@ export default function App() {
                         transition: 'all 0.2s ease',
                       }}
                     >
-                      👨 Male (Nura)
+                      <Icons.User size={16} /> Male (Nura)
                     </button>
                   </div>
                 </div>
@@ -707,12 +733,22 @@ export default function App() {
               <span className="nav-label">{t("new_session")}</span>
             </a>
           </div>
-          <select value={lang} onChange={(e) => setLang(e.target.value)} style={{ width: '100%', padding: '8px', borderRadius: '12px', border: '1px solid var(--border)', fontFamily: 'var(--font)', marginBottom: 12, outline: 'none' }}>
-            <option value="en">English</option>
-            <option value="am">አማርኛ</option>
-          </select>
+          <div style={{ display: 'flex', gap: 6, marginBottom: 10 }}>
+            <select value={lang} onChange={(e) => setLang(e.target.value)} style={{ flex: 1, padding: '8px', borderRadius: '10px', border: '1px solid var(--border)', background: 'var(--bg)', color: 'var(--text)', fontFamily: 'var(--font)', outline: 'none' }}>
+              <option value="en">English</option>
+              <option value="am">አማርኛ</option>
+            </select>
+            <button
+              type="button"
+              onClick={() => setWebTheme((prev) => (prev === 'dark' ? 'light' : 'dark'))}
+              title="Toggle theme"
+              style={{ padding: '8px 10px', borderRadius: '10px', border: '1px solid var(--border)', background: 'var(--bg)', color: 'var(--text)', cursor: 'pointer', display: 'flex', alignItems: 'center' }}
+            >
+              {webTheme === 'dark' ? <Icons.Sun size={15} /> : <Icons.Moon size={15} />}
+            </button>
+          </div>
           <NavItem icon={Icons.User} label={t("profile")} active={activePage === 'profile'} onClick={() => { setActivePage('profile'); setSidebarOpen(false); }} />
-          <NavItem icon={Icons.Smartphone} label="📱 Get Mobile App" active={false} onClick={() => { setDownloadModalOpen(true); setSidebarOpen(false); }} />
+          <NavItem icon={Icons.Smartphone} label="Get Mobile App" active={false} onClick={() => { setDownloadModalOpen(true); setSidebarOpen(false); }} />
           <NavItem icon={Icons.Star} label={t("upgrade_premium")} active={activePage === 'upgrade'} onClick={() => { setActivePage('upgrade'); setSidebarOpen(false); }} />
           <div style={{ marginTop: 16, borderTop: '1px solid var(--border)', paddingTop: 16, display: 'flex', flexDirection: 'column', gap: 10, paddingLeft: 8 }}>
             <a href="#" onClick={(e) => { e.preventDefault(); setActivePage('privacy'); setSidebarOpen(false); }} style={{ fontSize: 12, color: 'var(--text-muted)', textDecoration: 'none' }}>Privacy Policy</a>

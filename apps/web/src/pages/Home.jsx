@@ -5,7 +5,6 @@ import { showToast, formatDate, stripThinkTags, stripJsonBlock, parseUrgencyFrom
 
 import WellnessScore from '@/components/shared/WellnessScore';
 import { getDailyTip } from '@/data/discovery';
-import { LeafSVG, FlowerSVG, DropletSVG } from '@/components/layout/FloatingLeaves';
 
 const DynamicIcon = ({ name, ...props }) => {
   const IconComponent = Icons[name];
@@ -49,66 +48,60 @@ function Home({ profile, setActivePage, t = (k)=>k, onOpenDownloadModal = () => 
         <div className="date-badge">{formatDate(new Date())}</div>
       </div>
 
-      {/* Mobile App Download Banner */}
+      {/* Mobile App Banner */}
       <div style={{
-        background: 'linear-gradient(135deg, #15803d 0%, #166534 100%)',
-        borderRadius: '20px',
-        padding: '18px 24px',
+        background: 'var(--green-dark)',
+        borderRadius: '14px',
+        padding: '16px 20px',
         color: 'white',
-        marginBottom: '24px',
+        marginBottom: '20px',
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'space-between',
         flexWrap: 'wrap',
         gap: '16px',
-        boxShadow: '0 10px 25px -5px rgba(22, 101, 52, 0.3)'
+        border: '1px solid var(--border)'
       }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
           <div style={{
-            background: 'rgba(255, 255, 255, 0.2)',
-            borderRadius: '12px',
-            width: '44px',
-            height: '44px',
+            background: 'rgba(255, 255, 255, 0.14)',
+            borderRadius: '10px',
+            width: '40px',
+            height: '40px',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center'
           }}>
-            <Icons.Smartphone size={24} color="#ffffff" />
+            <Icons.Smartphone size={20} color="#ffffff" />
           </div>
           <div>
-            <h4 style={{ margin: '0 0 2px 0', fontSize: '16px', fontWeight: 700 }}>NuraCare on Mobile</h4>
-            <p style={{ margin: 0, fontSize: '13px', opacity: 0.9 }}>Download the direct Android APK to your phone today.</p>
+            <h4 style={{ margin: '0 0 2px 0', fontSize: '15px', fontWeight: 700 }}>NuraCare Mobile App</h4>
+            <p style={{ margin: 0, fontSize: '13px', opacity: 0.88 }}>Install the Android APK for native reminders and challenge tracking.</p>
           </div>
         </div>
         <button 
           onClick={onOpenDownloadModal}
           style={{
             background: '#ffffff',
-            color: '#15803d',
+            color: '#14532d',
             border: 'none',
-            padding: '10px 18px',
-            borderRadius: '12px',
-            fontWeight: 700,
+            padding: '9px 16px',
+            borderRadius: '10px',
+            fontWeight: 600,
             fontSize: '13px',
             cursor: 'pointer',
             display: 'flex',
             alignItems: 'center',
-            gap: '6px',
-            boxShadow: '0 4px 12px rgba(0,0,0,0.1)'
+            gap: '6px'
           }}
         >
-          <Icons.Download size={16} /> Download APK
+          <Icons.Download size={15} /> Download APK
         </button>
       </div>
 
       <div className="tip-card-home">
-        <div className="tip-bg-shapes">
-          <div style={{position: 'absolute', top: -10, right: -10, width: 90, height: 90, opacity: 0.18, transform: 'rotate(15deg)'}}><LeafSVG id="tip-leaf" /></div>
-          <div style={{position: 'absolute', bottom: -8, right: 40, width: 44, height: 44, opacity: 0.13, transform: 'rotate(-15deg)'}}><DropletSVG id="tip-drop" /></div>
-          <div style={{position: 'absolute', top: 16, right: 150, width: 44, height: 44, opacity: 0.13, transform: 'rotate(45deg)'}}><FlowerSVG id="tip-flower" /></div>
-        </div>
         <div className="tip-icon-large">
-          <DynamicIcon name={tip.icon} size={28} />
+          <DynamicIcon name={tip.icon} size={24} />
         </div>
         <div className="tip-content-wrap">
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>

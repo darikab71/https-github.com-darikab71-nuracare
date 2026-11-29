@@ -1,6 +1,14 @@
 import React, { useState, useEffect } from 'react';
 import * as Icons from 'lucide-react';
 import { getLatestWearableReadings } from '@/lib/wellnessEngine';
+import { supabase } from '@/lib/supabase';
+
+async function getAuthHeaders() {
+  const { data: { session } } = await supabase.auth.getSession();
+  const headers = { 'Content-Type': 'application/json' };
+  if (session?.access_token) headers.Authorization = `Bearer ${session.access_token}`;
+  return headers;
+}
 
 export default function WearableHub({ onBack, showToast, profile }) {
   const [readings, setReadings] = useState({});
@@ -28,14 +36,16 @@ export default function WearableHub({ onBack, showToast, profile }) {
   useEffect(() => {
     let intervalId;
     if (isFitbitSyncActive || isOuraSyncActive) {
-      intervalId = setInterval(() => {
+      intervalId = setInterval(async () => {
+        const headers = await getAuthHeaders();
+        if (!headers.Authorization) return;
         if (isFitbitSyncActive) {
-          fetch('/api/fitbit-sync', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ userId: profile.id, background: true }) })
+          fetch('/api/fitbit-sync', { method: 'POST', headers, body: JSON.stringify({ userId: profile.id, background: true }) })
             .then(res => { if(res.ok) { setReadings(getLatestWearableReadings()); }})
             .catch(err => console.error('Background fitbit sync error:', err));
         }
         if (isOuraSyncActive) {
-          fetch('/api/oura-sync', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ userId: profile.id, background: true }) })
+          fetch('/api/oura-sync', { method: 'POST', headers, body: JSON.stringify({ userId: profile.id, background: true }) })
             .then(res => { if(res.ok) { setReadings(getLatestWearableReadings()); }})
             .catch(err => console.error('Background oura sync error:', err));
         }
@@ -54,7 +64,8 @@ export default function WearableHub({ onBack, showToast, profile }) {
   const handleFitbitDisconnect = async () => {
     setIsConnectingFitbit(true);
     try {
-      const res = await fetch('/api/fitbit-disconnect', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ userId: profile.id }) });
+      const headers = await getAuthHeaders();
+      const res = await fetch('/api/fitbit-disconnect', { method: 'POST', headers, body: JSON.stringify({ userId: profile.id }) });
       if (!res.ok) throw new Error('Failed to disconnect');
       showToast('Fitbit disconnected successfully', 'success');
       window.location.reload(); 
@@ -65,14 +76,15 @@ export default function WearableHub({ onBack, showToast, profile }) {
     setIsFitbitSyncing(true);
     const newState = !isFitbitSyncActive;
     try {
-      const res = await fetch('/api/sync-toggle', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ userId: profile.id, provider: 'fitbit', enableSync: newState }) });
+      const headers = await getAuthHeaders();
+      const res = await fetch('/api/sync-toggle', { method: 'POST', headers, body: JSON.stringify({ userId: profile.id, provider: 'fitbit', enableSync: newState }) });
       if (!res.ok) throw new Error('Failed to toggle sync');
       
       showToast(newState ? 'Fitbit continuous sync started' : 'Fitbit continuous sync stopped', 'success');
       
       // If we just turned it on, do an immediate sync
       if (newState) {
-        await fetch('/api/fitbit-sync', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ userId: profile.id }) });
+        await fetch('/api/fitbit-sync', { method: 'POST', headers, body: JSON.stringify({ userId: profile.id }) });
         setReadings(getLatestWearableReadings());
       }
       
@@ -91,7 +103,8 @@ export default function WearableHub({ onBack, showToast, profile }) {
   const handleOuraDisconnect = async () => {
     setIsConnectingOura(true);
     try {
-      const res = await fetch('/api/oura-disconnect', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ userId: profile.id }) });
+      const headers = await getAuthHeaders();
+      const res = await fetch('/api/oura-disconnect', { method: 'POST', headers, body: JSON.stringify({ userId: profile.id }) });
       if (!res.ok) throw new Error('Failed to disconnect');
       showToast('Oura Ring disconnected successfully', 'success');
       window.location.reload(); 
@@ -102,14 +115,15 @@ export default function WearableHub({ onBack, showToast, profile }) {
     setIsOuraSyncing(true);
     const newState = !isOuraSyncActive;
     try {
-      const res = await fetch('/api/sync-toggle', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ userId: profile.id, provider: 'oura', enableSync: newState }) });
+      const headers = await getAuthHeaders();
+      const res = await fetch('/api/sync-toggle', { method: 'POST', headers, body: JSON.stringify({ userId: profile.id, provider: 'oura', enableSync: newState }) });
       if (!res.ok) throw new Error('Failed to toggle sync');
       
       showToast(newState ? 'Oura continuous sync started' : 'Oura continuous sync stopped', 'success');
       
       // If we just turned it on, do an immediate sync
       if (newState) {
-        await fetch('/api/oura-sync', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ userId: profile.id }) });
+        await fetch('/api/oura-sync', { method: 'POST', headers, body: JSON.stringify({ userId: profile.id }) });
         setReadings(getLatestWearableReadings());
       }
 

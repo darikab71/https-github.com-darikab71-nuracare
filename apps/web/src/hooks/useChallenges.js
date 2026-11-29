@@ -659,19 +659,11 @@ export function useChallenges() {
     };
   }, []);
 
-  const depositFunds = useCallback(async (amount, method = 'telebirr') => {
+  const depositFunds = useCallback(async (amount, method = 'chapa') => {
     if (amount <= 0) return { success: false, error: 'Invalid amount' };
 
     if (isGuest) {
-      const w = guestLoad(GUEST_WALLET_KEY + '_' + userId, _defaultWallet(userId));
-      const updated = { ...w, withdrawable_balance: (w.withdrawable_balance || 0) + amount };
-      guestSave(GUEST_WALLET_KEY + '_' + userId, updated);
-      setWallet(updated);
-      const txns = guestLoad(GUEST_TRANSACTIONS_KEY + '_' + userId, []);
-      txns.unshift({ id: genId('tx'), type: 'deposit', amount, currency: 'ETB', method, status: 'completed', created_at: new Date().toISOString(), notes: `Guest deposit` });
-      guestSave(GUEST_TRANSACTIONS_KEY + '_' + userId, txns);
-      setTransactions(prev => [...txns.slice(0, 1), ...prev]);
-      return { success: true };
+      return { success: false, error: 'Please sign in to deposit funds.' };
     }
 
     try {
@@ -693,35 +685,42 @@ export function useChallenges() {
     }
   }, [user, isGuest, userId, initiateWalletDeposit]);
 
-  const withdrawFunds = useCallback(async (amount, method, account) => {
+  const withdrawFunds = useCallback(async (amount, bankCode, accountNumber, accountName, bankName = '') => {
     const bal = wallet?.withdrawable_balance || 0;
     if (amount <= 0) return { success: false, error: 'Invalid amount' };
     if (amount > bal) return { success: false, error: `Insufficient funds. Available: ${bal.toFixed(2)} ETB` };
 
     if (isGuest) {
-      const w = guestLoad(GUEST_WALLET_KEY + '_' + userId, _defaultWallet(userId));
-      const updated = { ...w, withdrawable_balance: w.withdrawable_balance - amount };
-      guestSave(GUEST_WALLET_KEY + '_' + userId, updated);
-      setWallet(updated);
-      const txns = guestLoad(GUEST_TRANSACTIONS_KEY + '_' + userId, []);
-      txns.unshift({ id: genId('tx'), type: 'withdrawal', amount: -amount, currency: 'ETB', method, status: 'completed', created_at: new Date().toISOString() });
-      guestSave(GUEST_TRANSACTIONS_KEY + '_' + userId, txns);
-      setTransactions(prev => [txns[0], ...prev]);
-      return { success: true };
+      return { success: false, error: 'Please sign in to withdraw funds.' };
     }
 
     try {
-      const txRef = genId('ref');
-      const { error } = await supabase.from('wallet_transactions').insert({
-        user_id: user.id, type: 'withdrawal', amount: -amount, currency: 'ETB',
-        status: 'completed', reference_id: txRef, notes: `Withdrawal to ${method} ${account}`,
+      const { data: { session } } = await supabase.auth.getSession();
+      if (!session?.access_token) return { success: false, error: 'Authentication expired. Please sign in again.' };
+
+      const res = await fetch(`/api/payment?action=wallet-withdraw`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${session.access_token}`
+        },
+        body: JSON.stringify({
+          amount,
+          bankCode: bankCode || '',
+          bankName: bankName || bankCode || '',
+          accountNumber: accountNumber || '',
+          accountName: accountName || ''
+        })
       });
-      if (error) return { success: false, error: error.message };
-      const newBal = bal - amount;
-      await supabase.from('wallet_accounts').update({ withdrawable_balance: newBal }).eq('user_id', user.id);
-      setWallet(prev => prev ? { ...prev, withdrawable_balance: newBal } : prev);
-      setTransactions(prev => [{ id: txRef, type: 'withdrawal', amount: -amount, notes: `Withdrawal to ${method}`, status: 'completed', created_at: new Date().toISOString() }, ...prev]);
-      return { success: true };
+
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        return { success: false, error: data.error || 'Withdrawal request failed' };
+      }
+
+      // Refresh wallet from server
+      await _loadSupabase();
+      return { success: true, reference: data.reference };
     } catch (e) {
       return { success: false, error: e.message };
     }

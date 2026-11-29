@@ -1,39 +1,52 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import * as Icons from 'lucide-react';
 import { showToast } from '@/lib/utils';
+import { supabase } from '@/lib/supabase';
 
 export default function SubscriptionPage({ profile, onBack, onNavigateEnterprise }) {
-  const [loadingGateway, setLoadingGateway] = useState(null);
-  const [paymentModal, setPaymentModal] = useState({ isOpen: false, plan: null, amount: 0 });
-  const isEthiopia = profile?.location?.code === 'ET' || profile?.location?.country === 'Ethiopia';
+  const [loading, setLoading] = useState(false);
+  const [paymentModal, setPaymentModal] = useState({ isOpen: false, planId: null });
+  const [pollingRef, setPollingRef] = useState(null);
+  const [paymentStatus, setPaymentStatus] = useState(null); // 'polling' | 'completed' | 'failed'
 
-  const handleCheckout = async (gateway, amount) => {
-    setLoadingGateway(gateway);
+  // Clean up polling on unmount
+  useEffect(() => () => { if (pollingRef) clearTimeout(pollingRef); }, [pollingRef]);
+
+  const handleCheckout = async (planId) => {
+    setLoading(true);
+    setPaymentStatus(null);
     try {
-      let action = gateway === 'Chapa' ? 'chapa-checkout' : 'stripe-checkout';
-      const res = await fetch(`/api/payment?action=${action}`, {
+      const { data: { session } } = await supabase.auth.getSession();
+      if (!session?.access_token) {
+        showToast('Please sign in to subscribe.', 'error');
+        return;
+      }
+
+      const res = await fetch(`/api/payment?action=chapa-checkout`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ 
-          email: profile?.email || 'user@nuracare.com', 
-          name: profile?.name || 'User',
-          amount: amount,
-          planName: paymentModal.plan
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${session.access_token}`
+        },
+        body: JSON.stringify({
+          planId,
+          returnUrl: window.location.origin + '/subscription-return'
         })
       });
-      
+
       const data = await res.json();
-      if (data.checkoutUrl) {
-        window.location.href = data.checkoutUrl;
-      } else {
-        throw new Error(data.error || 'No checkout URL returned');
+      if (!res.ok || !data.checkoutUrl) {
+        throw new Error(data.error || 'Failed to initialize checkout');
       }
+
+      // Open Chapa hosted checkout
+      window.location.href = data.checkoutUrl;
     } catch (e) {
       console.error(e);
-      showToast(`Payment initiation failed for ${gateway}: ${e.message}`, 'error');
+      showToast(`Payment failed: ${e.message}`, 'error');
     } finally {
-      setLoadingGateway(null);
-      setPaymentModal({ isOpen: false, plan: null, amount: 0 });
+      setLoading(false);
+      setPaymentModal({ isOpen: false, planId: null });
     }
   };
 
@@ -92,7 +105,7 @@ export default function SubscriptionPage({ profile, onBack, onNavigateEnterprise
         <div style={cardStyle}>
           <h3 style={{ margin: '0 0 8px 0', fontSize: 20 }}>Plus</h3>
           <div style={{ marginBottom: 24 }}>
-            <span style={{ fontSize: 36, fontWeight: 800 }}>{isEthiopia ? 'Birr 150' : '$5'}</span>
+            <span style={{ fontSize: 36, fontWeight: 800 }}>150 ETB</span>
             <span style={{ color: 'var(--text-muted)', display: 'block', fontSize: 14 }}>/month</span>
           </div>
           <div style={{ flex: 1, marginBottom: 32 }}>
@@ -102,7 +115,7 @@ export default function SubscriptionPage({ profile, onBack, onNavigateEnterprise
               </div>
             ))}
           </div>
-          <button onClick={() => setPaymentModal({ isOpen: true, plan: 'Plus', amount: isEthiopia ? 150 : 5 })} style={{ width: '100%', padding: 14, borderRadius: 12, border: '1px solid var(--green)', fontWeight: 600, cursor: 'pointer', background: 'transparent', color: 'var(--green)', transition: 'all 0.2s' }}>
+          <button onClick={() => setPaymentModal({ isOpen: true, planId: 'plus' })} style={{ width: '100%', padding: 14, borderRadius: 12, border: '1px solid var(--green)', fontWeight: 600, cursor: 'pointer', background: 'transparent', color: 'var(--green)', transition: 'all 0.2s' }}>
             Upgrade to Plus
           </button>
         </div>
@@ -112,7 +125,7 @@ export default function SubscriptionPage({ profile, onBack, onNavigateEnterprise
           <div style={{ position: 'absolute', top: -12, left: '50%', transform: 'translateX(-50%)', background: 'var(--green)', color: 'white', padding: '4px 16px', borderRadius: 20, fontSize: 12, fontWeight: 'bold', whiteSpace: 'nowrap', zIndex: 10 }}>RECOMMENDED</div>
           <h3 style={{ margin: '0 0 8px 0', fontSize: 20 }}>Premium</h3>
           <div style={{ marginBottom: 24 }}>
-            <span style={{ fontSize: 36, fontWeight: 800 }}>{isEthiopia ? 'Birr 300' : '$10'}</span>
+            <span style={{ fontSize: 36, fontWeight: 800 }}>300 ETB</span>
             <span style={{ color: 'var(--text-muted)', display: 'block', fontSize: 14 }}>/month</span>
           </div>
           <div style={{ flex: 1, marginBottom: 32 }}>
@@ -122,7 +135,7 @@ export default function SubscriptionPage({ profile, onBack, onNavigateEnterprise
               </div>
             ))}
           </div>
-          <button onClick={() => setPaymentModal({ isOpen: true, plan: 'Premium', amount: isEthiopia ? 300 : 10 })} style={{ width: '100%', padding: 14, borderRadius: 12, border: 'none', fontWeight: 600, cursor: 'pointer', background: 'var(--green)', color: 'white', transition: 'all 0.2s' }}>
+          <button onClick={() => setPaymentModal({ isOpen: true, planId: 'premium' })} style={{ width: '100%', padding: 14, borderRadius: 12, border: 'none', fontWeight: 600, cursor: 'pointer', background: 'var(--green)', color: 'white', transition: 'all 0.2s' }}>
             Upgrade to Premium
           </button>
         </div>
@@ -153,33 +166,27 @@ export default function SubscriptionPage({ profile, onBack, onNavigateEnterprise
             
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
               <h2 style={{ margin: 0, fontSize: 22, color: 'var(--text)', fontWeight: 700 }}>Select Payment</h2>
-              <button onClick={() => !loadingGateway && setPaymentModal({ isOpen: false, plan: null, amount: 0 })} style={{ background: 'var(--bg)', border: 'none', cursor: 'pointer', borderRadius: '50%', padding: 8, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+              <button onClick={() => !loading && setPaymentModal({ isOpen: false, planId: null })} style={{ background: 'var(--bg)', border: 'none', cursor: 'pointer', borderRadius: '50%', padding: 8, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
                 <Icons.X size={20} color="var(--text-muted)" />
               </button>
             </div>
             
             <p style={{ color: 'var(--text-muted)', marginBottom: 28, lineHeight: 1.6, fontSize: 15 }}>
-              You are upgrading to the <strong style={{ color: 'var(--green)' }}>{paymentModal.plan}</strong> plan. Please choose your preferred payment gateway:
+              You are upgrading to the <strong style={{ color: 'var(--green)' }}>{paymentModal.planId === 'plus' ? 'Plus' : 'Premium'}</strong> plan.
             </p>
 
             <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
               <button 
-                onClick={() => handleCheckout('Chapa', paymentModal.amount)} 
-                disabled={!!loadingGateway} 
-                style={{ width: '100%', padding: '16px 20px', borderRadius: 16, border: 'none', fontWeight: 600, cursor: loadingGateway ? 'not-allowed' : 'pointer', background: 'var(--green)', color: 'white', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 12, fontSize: 16, transition: 'all 0.2s' }}
+                onClick={() => handleCheckout(paymentModal.planId)} 
+                disabled={loading} 
+                style={{ width: '100%', padding: '16px 20px', borderRadius: 16, border: 'none', fontWeight: 600, cursor: loading ? 'not-allowed' : 'pointer', background: 'var(--green)', color: 'white', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 12, fontSize: 16, transition: 'all 0.2s' }}
               >
-                {loadingGateway === 'Chapa' ? <Icons.Loader className="spin" size={20} /> : <Icons.CreditCard size={20} />}
-                Pay with Chapa (ETB)
+                {loading ? <Icons.Loader className="spin" size={20} /> : <Icons.CreditCard size={20} />}
+                Continue with Chapa
               </button>
-              
-              <button 
-                onClick={() => handleCheckout('Stripe', paymentModal.amount)} 
-                disabled={!!loadingGateway} 
-                style={{ width: '100%', padding: '16px 20px', borderRadius: 16, border: '2px solid var(--border)', fontWeight: 600, cursor: loadingGateway ? 'not-allowed' : 'pointer', background: 'var(--bg)', color: 'var(--text)', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 12, fontSize: 16, transition: 'all 0.2s' }}
-              >
-                {loadingGateway === 'Stripe' ? <Icons.Loader className="spin" size={20} /> : <Icons.Globe size={20} />}
-                Pay with Stripe (USD)
-              </button>
+              <p style={{ fontSize: 12, color: 'var(--text-muted)', textAlign: 'center', margin: 0 }}>
+                You will be redirected to Chapa's secure checkout page.
+              </p>
             </div>
             
           </div>

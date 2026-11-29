@@ -15,10 +15,9 @@
   "features": {
     "communityFeedEnabled": true,
     "nuraAIEnabled": true,
-    "cbeEnabled": true,
+    "chapaEnabled": true,
     "monetaryStakingEnabled": true,
     "offlineSyncEnabled": true,
-    "telebirrEnabled": true,
     "challengesEnabled": true
   }
 }

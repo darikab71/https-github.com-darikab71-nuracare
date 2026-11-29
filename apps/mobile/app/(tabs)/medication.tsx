@@ -322,7 +322,7 @@ export default function MedicationScreen() {
 
                     {dose.medication.instructions ? (
                       <Text style={[styles.instructionsText, { color: theme.textTertiary }]}>
-                        ℹ️ {dose.medication.instructions}
+                        {dose.medication.instructions}
                       </Text>
                     ) : null}
 

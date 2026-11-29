@@ -153,8 +153,8 @@ function Checkups({ profile, setActivePage, showToast = alert }) {
                       <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
                         <span style={{ fontWeight: 600 }}>{visit.name}</span>
                         {status && <span style={{ fontSize: 11, background: status.bg, color: status.color, padding: '2px 8px', borderRadius: 10, fontWeight: 700 }}>{status.text}</span>}
-                        {visit.source === 'medical_file' && <span style={{ fontSize: 11, background: '#e0f2fe', color: '#0ea5e9', padding: '2px 8px', borderRadius: 10, fontWeight: 700 }}>From File 📄</span>}
-                        {visit.source === 'ai_chat' && <span style={{ fontSize: 11, background: '#f3e8ff', color: '#9333ea', padding: '2px 8px', borderRadius: 10, fontWeight: 700 }}>From Chat 💬</span>}
+                        {visit.source === 'medical_file' && <span style={{ fontSize: 11, background: '#e0f2fe', color: '#0ea5e9', padding: '2px 8px', borderRadius: 10, fontWeight: 700, display: 'inline-flex', alignItems: 'center', gap: 4 }}><Icons.FileText size={11} /> From File</span>}
+                        {visit.source === 'ai_chat' && <span style={{ fontSize: 11, background: '#f3e8ff', color: '#9333ea', padding: '2px 8px', borderRadius: 10, fontWeight: 700, display: 'inline-flex', alignItems: 'center', gap: 4 }}><Icons.MessageSquare size={11} /> From Chat</span>}
                       </div>
                       <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
                         <span style={{ color: 'var(--text-muted)', fontSize: 13 }}>{visit.date_logged}</span>

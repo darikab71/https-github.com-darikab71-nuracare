@@ -524,7 +524,7 @@ export default function ChallengesHub({
                     <CheckCircle2 size={18} color="#ffffff" />
                     <Text style={styles.completeTodayBtnText}>
                       {selectedChallenge.completedDays.includes(selectedChallenge.currentDay)
-                        ? 'Completed for Today ✓'
+                        ? 'Completed for Today'
                         : 'Complete Today'}
                     </Text>
                   </TouchableOpacity>
