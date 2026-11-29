@@ -10,6 +10,7 @@ on:
       - 'apps/mobile/assets/**'
       - 'apps/mobile/package.json'
       - 'apps/mobile/app.json'
+      - 'apps/mobile/tsconfig.json'
       - 'packages/shared/**'
   workflow_dispatch:
     inputs:
@@ -49,7 +50,7 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22
 
       - name: Install monorepo dependencies
         run: npm ci --legacy-peer-deps || npm install --legacy-peer-deps
@@ -68,6 +69,10 @@ jobs:
 
       - name: Verify Expo JS Bundle Export
         working-directory: apps/mobile
+        env:
+          EXPO_PUBLIC_SUPABASE_URL: ${{ vars.EXPO_PUBLIC_SUPABASE_URL }}
+          EXPO_PUBLIC_SUPABASE_ANON_KEY: ${{ vars.EXPO_PUBLIC_SUPABASE_ANON_KEY }}
+          EXPO_PUBLIC_API_URL: ${{ vars.EXPO_PUBLIC_API_URL || 'https://nuracare.pro.et' }}
         run: |
           npx expo export --platform android --output-dir .expo-export-check
           rm -rf .expo-export-check
@@ -86,8 +91,8 @@ jobs:
           CUSTOM_MSG="${{ github.event.inputs.message }}"
           UPDATE_MSG="${CUSTOM_MSG:-NuraCare automated update (${SHORT_SHA}): ${COMMIT_MSG}}"
 
-          echo "Publishing OTA update to channel '${CHANNEL}'..."
-          eas update --channel "$CHANNEL" --message "$UPDATE_MSG" --non-interactive --json > ota-result.json
+          echo "Publishing OTA update to channel '${CHANNEL}' (environment '${CHANNEL}')..."
+          eas update --channel "$CHANNEL" --environment "$CHANNEL" --message "$UPDATE_MSG" --non-interactive --json > ota-result.json
 
           echo "channel=$CHANNEL" >> "$GITHUB_OUTPUT"
           echo "message=$UPDATE_MSG" >> "$GITHUB_OUTPUT"

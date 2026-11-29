@@ -137,13 +137,16 @@ async function main() {
   }
 
   // 3. Update apps/web/public/version.json
+  const githubReleaseApkUrl = `https://github.com/markova-technologies/nuracare/releases/download/v${mobileVersion}/NuraCare-v${mobileVersion}.apk`;
   const updatedVersionData = {
     ...currentWebVersion,
     appVersion: mobileVersion,
     versionCode: mobileVersionCode,
     releaseDate: new Date().toISOString().split('T')[0],
     websiteUrl: 'https://nuracare.pro.et',
-    downloadUrl: `https://github.com/markova-technologies/nuracare/releases/download/v${mobileVersion}/NuraCare-v${mobileVersion}.apk`,
+    directApkUrl: 'https://nuracare.pro.et/nuracare.apk',
+    downloadUrl: 'https://nuracare.pro.et/api/download',
+    githubReleaseUrl: githubReleaseApkUrl,
     apkFileName: `NuraCare-v${mobileVersion}.apk`,
     releaseNotes: `Updated NuraCare v${mobileVersion} with enhanced live sync, offline support, 3D avatar canvas, and calming audio.`
   };
@@ -156,7 +159,7 @@ async function main() {
     if (remoteConfig.updateManifest) {
       remoteConfig.updateManifest.latestVersion = mobileVersion;
       remoteConfig.updateManifest.latestVersionCode = mobileVersionCode;
-      remoteConfig.updateManifest.downloadUrl = `https://github.com/markova-technologies/nuracare/releases/download/v${mobileVersion}/NuraCare-v${mobileVersion}.apk`;
+      remoteConfig.updateManifest.downloadUrl = 'https://nuracare.pro.et/api/download';
       remoteConfig.updateManifest.apkFileName = `NuraCare-v${mobileVersion}.apk`;
       remoteConfig.updateManifest.releaseNotes = updatedVersionData.releaseNotes;
       remoteConfig.timestamp = new Date().toISOString();

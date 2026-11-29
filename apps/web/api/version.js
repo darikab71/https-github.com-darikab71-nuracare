@@ -72,8 +72,12 @@ export default async function handler(req) {
       const tagName = release.tag_name || 'v1.0.7';
       const cleanVersion = tagName.replace(/^v/i, '');
 
-      // Locate APK asset in release
-      const apkAsset = release.assets?.find(a => a.name.toLowerCase().endsWith('.apk'));
+      // Locate APK asset in release (prefer versioned APK over generic nuracare.apk)
+      const assets = release.assets || [];
+      const versionedAsset = assets.find(
+        (a) => a.name.toLowerCase().endsWith('.apk') && a.name.toLowerCase() !== 'nuracare.apk'
+      );
+      const apkAsset = versionedAsset || assets.find((a) => a.name.toLowerCase().endsWith('.apk'));
       const downloadUrl = apkAsset?.browser_download_url || 
         `https://github.com/${REPO}/releases/download/${tagName}/NuraCare-${tagName}.apk`;
       const apkFileName = apkAsset?.name || `NuraCare-${tagName}.apk`;

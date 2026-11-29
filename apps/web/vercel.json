@@ -12,6 +12,16 @@
   ],
   "redirects": [
     {
+      "source": "/NuraCare-v1.0.13.apk",
+      "destination": "/api/download",
+      "permanent": false
+    },
+    {
+      "source": "/nuracare-v1.0.13.apk",
+      "destination": "/api/download",
+      "permanent": false
+    },
+    {
       "source": "/NuraCare-v1.0.8.apk",
       "destination": "/api/download",
       "permanent": false

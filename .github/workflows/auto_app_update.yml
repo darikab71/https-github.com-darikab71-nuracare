@@ -10,17 +10,23 @@ jobs:
   build-and-publish:
     name: Build APK and Publish to Website
     runs-on: ubuntu-latest
-    if: "${{ secrets.EXPO_TOKEN != '' }}"
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
         with:
           fetch-depth: 0
 
+      - name: Verify EXPO_TOKEN secret
+        run: |
+          if [ -z "${{ secrets.EXPO_TOKEN }}" ]; then
+            echo "::error::EXPO_TOKEN repository secret is not configured."
+            exit 1
+          fi
+
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22
 
       - name: Install dependencies
         run: |
@@ -46,8 +52,7 @@ jobs:
           echo "Building production APK for NuraCare v$VERSION (code $VERSION_CODE)..."
 
           BUILD_OUTPUT=$(eas build --platform android --profile production-apk --non-interactive --json)
-          echo "BUILD_OUTPUT=$BUILD_OUTPUT" >> $GITHUB_ENV
-          APK_URL=$(echo "$BUILD_OUTPUT" | jq -r '.[0].artifacts.buildUrl // .artifacts.applicationArchiveUrl // empty')
+          APK_URL=$(echo "$BUILD_OUTPUT" | jq -r '(if type == "array" then .[0] else . end) | (.artifacts.buildUrl // .artifacts.applicationArchiveUrl // empty)')
           echo "APK_URL=$APK_URL" >> $GITHUB_ENV
 
       - name: Download Built APK for Release Upload
