@@ -7,7 +7,7 @@ import {
   TouchableOpacity,
   ScrollView,
 } from 'react-native';
-import { Moon, Sun, Smartphone, Sparkles, Check, X, Shield, Eye } from 'lucide-react-native';
+import { Moon, Sun, Smartphone, Sparkles, Check, X, Shield, Eye, Leaf, Droplets, Volume2 } from 'lucide-react-native';
 import { useTheme } from '../../context/ThemeContext';
 import { ThemeMode } from '../../constants/theme';
 
@@ -93,7 +93,16 @@ const THEME_OPTIONS: ThemeOption[] = [
 ];
 
 export default function ThemeSelectorModal({ visible, onClose }: ThemeSelectorModalProps) {
-  const { themeMode, setThemeMode, theme, isDark } = useTheme();
+  const {
+    themeMode,
+    setThemeMode,
+    theme,
+    isDark,
+    floatingLeavesEnabled,
+    calmWaterEnabled,
+    toggleFloatingLeaves,
+    toggleCalmWater,
+  } = useTheme();
 
   return (
     <Modal
@@ -240,6 +249,62 @@ export default function ThemeSelectorModal({ visible, onClose }: ThemeSelectorMo
                 </TouchableOpacity>
               );
             })}
+
+            {/* Floating Leaves & Calm Water Controls */}
+            <View style={{ marginTop: 8, marginBottom: 12 }}>
+              <Text style={[styles.ambientHeading, { color: theme.textSecondary }]}>
+                Nature & Calm Water Controls
+              </Text>
+              <View style={styles.ambientRow}>
+                <TouchableOpacity
+                  style={[
+                    styles.ambientToggleBtn,
+                    {
+                      backgroundColor: floatingLeavesEnabled
+                        ? (isDark ? theme.accentDeep : '#ecfdf5')
+                        : theme.surfaceElevated,
+                      borderColor: floatingLeavesEnabled ? theme.accent : theme.borderSubtle,
+                    },
+                  ]}
+                  onPress={toggleFloatingLeaves}
+                  activeOpacity={0.8}
+                >
+                  <Leaf size={16} color={floatingLeavesEnabled ? theme.accent : theme.textSecondary} />
+                  <View style={{ flex: 1 }}>
+                    <Text style={[styles.ambientBtnTitle, { color: theme.textPrimary }]}>Floating Leaves</Text>
+                    <Text style={[styles.ambientBtnSub, { color: floatingLeavesEnabled ? theme.accent : theme.textSecondary }]}>
+                      {floatingLeavesEnabled ? 'ON' : 'OFF'}
+                    </Text>
+                  </View>
+                </TouchableOpacity>
+
+                <TouchableOpacity
+                  style={[
+                    styles.ambientToggleBtn,
+                    {
+                      backgroundColor: calmWaterEnabled
+                        ? (isDark ? theme.accentDeep : '#ecfdf5')
+                        : theme.surfaceElevated,
+                      borderColor: calmWaterEnabled ? theme.accent : theme.borderSubtle,
+                    },
+                  ]}
+                  onPress={toggleCalmWater}
+                  activeOpacity={0.8}
+                >
+                  {calmWaterEnabled ? (
+                    <Volume2 size={16} color={theme.accent} />
+                  ) : (
+                    <Droplets size={16} color={theme.textSecondary} />
+                  )}
+                  <View style={{ flex: 1 }}>
+                    <Text style={[styles.ambientBtnTitle, { color: theme.textPrimary }]}>Calm Water</Text>
+                    <Text style={[styles.ambientBtnSub, { color: calmWaterEnabled ? theme.accent : theme.textSecondary }]}>
+                      {calmWaterEnabled ? 'ON' : 'OFF'}
+                    </Text>
+                  </View>
+                </TouchableOpacity>
+              </View>
+            </View>
 
             {/* Night Vision Info Note */}
             <View
@@ -409,6 +474,35 @@ const styles = StyleSheet.create({
     flex: 1,
     fontSize: 11,
     lineHeight: 16,
+  },
+  ambientHeading: {
+    fontSize: 12,
+    fontWeight: '700',
+    letterSpacing: 0.4,
+    marginBottom: 8,
+    textTransform: 'uppercase',
+  },
+  ambientRow: {
+    flexDirection: 'row',
+    gap: 10,
+  },
+  ambientToggleBtn: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    padding: 12,
+    borderRadius: 14,
+    borderWidth: 1.5,
+  },
+  ambientBtnTitle: {
+    fontSize: 13,
+    fontWeight: '700',
+  },
+  ambientBtnSub: {
+    fontSize: 11.5,
+    fontWeight: '700',
+    marginTop: 1,
   },
   footer: {
     padding: 16,

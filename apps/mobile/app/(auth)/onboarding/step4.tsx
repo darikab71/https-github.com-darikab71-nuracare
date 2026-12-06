@@ -9,7 +9,7 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
-import { Sparkles, CheckCircle2, Heart, ShieldCheck, Users, Pill, ArrowRight } from 'lucide-react-native';
+import { Sparkles, CheckCircle2, Heart, ShieldCheck, Users, Pill, ArrowRight, ArrowLeft } from 'lucide-react-native';
 import { saveProfile, getProfile } from '../../../src/storage/profileStorage';
 import { useAuthStore } from '../../../src/store';
 import { useProfile } from '../../../src/context/ProfileContext';
@@ -67,6 +67,18 @@ export default function OnboardingStep4() {
         ]}
       >
         <View style={styles.header}>
+          <TouchableOpacity
+            onPress={() => {
+              if (router.canGoBack()) {
+                router.back();
+              } else {
+                router.replace('/(auth)/onboarding/step3');
+              }
+            }}
+            style={[styles.backBtn, { backgroundColor: theme.surfaceElevated, borderColor: theme.border }]}
+          >
+            <ArrowLeft size={22} color={theme.textPrimary} />
+          </TouchableOpacity>
           <View style={[styles.stepPill, { backgroundColor: theme.accentGlow }]}>
             <Text style={[styles.stepText, { color: theme.accent }]}>Final Step</Text>
           </View>
@@ -120,8 +132,17 @@ const styles = StyleSheet.create({
   },
   header: {
     flexDirection: 'row',
-    justifyContent: 'flex-end',
-    marginBottom: 10,
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 14,
+  },
+  backBtn: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 1,
   },
   stepPill: {
     backgroundColor: '#dcfce7',

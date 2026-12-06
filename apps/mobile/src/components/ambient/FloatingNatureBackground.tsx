@@ -18,6 +18,69 @@ import Svg, {
   G,
 } from 'react-native-svg';
 
+let AmbientWebView: any = null;
+if (Platform.OS !== 'web') {
+  try {
+    const RNWebView = require('react-native-webview');
+    AmbientWebView = RNWebView?.default || RNWebView?.WebView || RNWebView;
+  } catch {
+    AmbientWebView = null;
+  }
+}
+
+const CALM_WATER_SYNTH_HTML = `<!DOCTYPE html>
+<html>
+<head><meta name="viewport" content="width=device-width,initial-scale=1"/></head>
+<body style="margin:0;background:transparent;">
+<script>
+try {
+  const AudioCtx = window.AudioContext || window.webkitAudioContext;
+  if (AudioCtx) {
+    const ctx = new AudioCtx();
+    const bufferSize = ctx.sampleRate * 4;
+    const buffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
+    const data = buffer.getChannelData(0);
+    let lastOut = 0;
+    for (let i = 0; i < bufferSize; i++) {
+      const white = Math.random() * 2 - 1;
+      data[i] = (lastOut + 0.03 * white) / 1.03;
+      lastOut = data[i];
+      data[i] *= 2.8;
+    }
+    const noise = ctx.createBufferSource();
+    noise.buffer = buffer;
+    noise.loop = true;
+
+    const filter = ctx.createBiquadFilter();
+    filter.type = 'bandpass';
+    filter.frequency.value = 520;
+    filter.Q.value = 0.7;
+
+    const lfo = ctx.createOscillator();
+    const lfoGain = ctx.createGain();
+    lfo.frequency.value = 0.18;
+    lfoGain.gain.value = 180;
+    lfo.connect(lfoGain);
+    lfoGain.connect(filter.frequency);
+
+    const masterGain = ctx.createGain();
+    masterGain.gain.value = 0.18;
+
+    noise.connect(filter);
+    filter.connect(masterGain);
+    masterGain.connect(ctx.destination);
+
+    noise.start(0);
+    lfo.start(0);
+    if (ctx.state === 'suspended') {
+      ctx.resume().catch(() => {});
+    }
+  }
+} catch (e) {}
+</script>
+</body>
+</html>`;
+
 const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get('window');
 
 interface FloatingNatureBackgroundProps {
@@ -142,8 +205,31 @@ export default function FloatingNatureBackground({
   children,
   intensity = 'vibrant',
 }: FloatingNatureBackgroundProps) {
-  const { theme, isDark } = useTheme();
+  const { theme, isDark, floatingLeavesEnabled, calmWaterEnabled } = useTheme();
   const elementCount = intensity === 'gentle' ? 14 : ELEMENT_COUNT;
+  const webAudioRef = useRef<any>(null);
+
+  useEffect(() => {
+    if (Platform.OS !== 'web' || typeof window === 'undefined') return;
+    try {
+      if (!webAudioRef.current) {
+        const audio = new (window as any).Audio('/water_stream.wav');
+        audio.loop = true;
+        audio.volume = 0.45;
+        webAudioRef.current = audio;
+      }
+      if (calmWaterEnabled) {
+        webAudioRef.current.play().catch(() => {});
+      } else {
+        webAudioRef.current.pause();
+      }
+    } catch {}
+    return () => {
+      if (webAudioRef.current) {
+        webAudioRef.current.pause();
+      }
+    };
+  }, [calmWaterEnabled]);
 
   const elementsConfig = useMemo(() => {
     return Array.from({ length: elementCount }).map((_, i) => {
@@ -163,7 +249,7 @@ export default function FloatingNatureBackground({
         driftX,
         duration,
         initialProgress,
-        opacity: (isDark ? 0.3 : 0.45) + Math.random() * 0.3,
+        opacity: (isDark ? 0.28 : 0.42) + Math.random() * 0.22,
       };
     });
   }, [elementCount, isDark]);
@@ -234,104 +320,121 @@ export default function FloatingNatureBackground({
     return () => {
       isMounted = false;
     };
-  }, [elementsConfig, animatedValues, windAnim1, windAnim2, windOpacity]);
+  }, [elementsConfig, animatedValues, windAnim1, windAnim2, windOpacity, floatingLeavesEnabled]);
 
   return (
     <View style={styles.container}>
       <View style={[styles.calmBase, { backgroundColor: theme.background }]} />
 
-      <Animated.View
-        pointerEvents="none"
-        style={[
-          styles.windLineWrap,
-          {
-            top: 110,
-            opacity: windOpacity,
-            transform: [{ translateX: windAnim1 }],
-          },
-        ]}
-      >
-        <Svg width={SCREEN_WIDTH * 1.5} height={60} viewBox="0 0 500 60">
-          <Path
-            d="M 0 30 Q 120 5 250 30 T 500 30"
-            fill="none"
-            stroke="rgba(34, 197, 94, 0.2)"
-            strokeWidth={2.5}
-            strokeLinecap="round"
+      <View style={styles.contentWrap}>{children}</View>
+
+      {Platform.OS !== 'web' && calmWaterEnabled && AmbientWebView && (
+        <View pointerEvents="none" style={{ position: 'absolute', width: 1, height: 1, opacity: 0.01, overflow: 'hidden' }}>
+          <AmbientWebView
+            originWhitelist={['*']}
+            javaScriptEnabled={true}
+            mediaPlaybackRequiresUserAction={false}
+            allowsInlineMediaPlayback={true}
+            source={{ html: CALM_WATER_SYNTH_HTML }}
+            style={{ width: 1, height: 1, backgroundColor: 'transparent' }}
           />
-        </Svg>
-      </Animated.View>
+        </View>
+      )}
 
-      <Animated.View
-        pointerEvents="none"
-        style={[
-          styles.windLineWrap,
-          {
-            top: 360,
-            opacity: windOpacity,
-            transform: [{ translateX: windAnim2 }],
-          },
-        ]}
-      >
-        <Svg width={SCREEN_WIDTH * 1.8} height={80} viewBox="0 0 600 80">
-          <Path
-            d="M 0 40 Q 150 70 300 40 T 600 40"
-            fill="none"
-            stroke="rgba(16, 185, 129, 0.16)"
-            strokeWidth={2}
-            strokeLinecap="round"
-          />
-        </Svg>
-      </Animated.View>
-
-      {elementsConfig.map((el, idx) => {
-        const anim = animatedValues[idx].progress;
-
-        const translateY = anim.interpolate({
-          inputRange: [0, 0.5, 1],
-          outputRange: [-60, SCREEN_HEIGHT * 0.5, SCREEN_HEIGHT + 60],
-        });
-
-        const translateX = anim.interpolate({
-          inputRange: [0, 0.5, 1],
-          outputRange: [el.startX, el.startX + el.driftX, el.startX + el.driftX * 1.6],
-        });
-
-        const rotateZ = anim.interpolate({
-          inputRange: [0, 0.5, 1],
-          outputRange: ['0deg', '90deg', '180deg'],
-        });
-
-        const scale = anim.interpolate({
-          inputRange: [0, 0.5, 1],
-          outputRange: [0.85, 1.1, 0.9],
-        });
-
-        return (
+      {floatingLeavesEnabled && (
+        <View pointerEvents="none" style={styles.leavesOverlay}>
           <Animated.View
-            key={el.id}
             pointerEvents="none"
             style={[
-              styles.element,
+              styles.windLineWrap,
               {
-                width: el.width,
-                height: el.height,
-                opacity: el.opacity,
-                transform: [
-                  { translateX },
-                  { translateY },
-                  { rotate: rotateZ },
-                  { scale },
-                ],
+                top: 110,
+                opacity: windOpacity,
+                transform: [{ translateX: windAnim1 }],
               },
             ]}
           >
-            {renderSVG(el.type, el.id)}
+            <Svg width={SCREEN_WIDTH * 1.5} height={60} viewBox="0 0 500 60">
+              <Path
+                d="M 0 30 Q 120 5 250 30 T 500 30"
+                fill="none"
+                stroke="rgba(34, 197, 94, 0.2)"
+                strokeWidth={2.5}
+                strokeLinecap="round"
+              />
+            </Svg>
           </Animated.View>
-        );
-      })}
 
-      <View style={styles.contentWrap}>{children}</View>
+          <Animated.View
+            pointerEvents="none"
+            style={[
+              styles.windLineWrap,
+              {
+                top: 360,
+                opacity: windOpacity,
+                transform: [{ translateX: windAnim2 }],
+              },
+            ]}
+          >
+            <Svg width={SCREEN_WIDTH * 1.8} height={80} viewBox="0 0 600 80">
+              <Path
+                d="M 0 40 Q 150 70 300 40 T 600 40"
+                fill="none"
+                stroke="rgba(16, 185, 129, 0.16)"
+                strokeWidth={2}
+                strokeLinecap="round"
+              />
+            </Svg>
+          </Animated.View>
+
+          {elementsConfig.map((el, idx) => {
+            const anim = animatedValues[idx].progress;
+
+            const translateY = anim.interpolate({
+              inputRange: [0, 0.5, 1],
+              outputRange: [-60, SCREEN_HEIGHT * 0.5, SCREEN_HEIGHT + 60],
+            });
+
+            const translateX = anim.interpolate({
+              inputRange: [0, 0.5, 1],
+              outputRange: [el.startX, el.startX + el.driftX, el.startX + el.driftX * 1.6],
+            });
+
+            const rotateZ = anim.interpolate({
+              inputRange: [0, 0.5, 1],
+              outputRange: ['0deg', '90deg', '180deg'],
+            });
+
+            const scale = anim.interpolate({
+              inputRange: [0, 0.5, 1],
+              outputRange: [0.85, 1.1, 0.9],
+            });
+
+            return (
+              <Animated.View
+                key={el.id}
+                pointerEvents="none"
+                style={[
+                  styles.element,
+                  {
+                    width: el.width,
+                    height: el.height,
+                    opacity: el.opacity,
+                    transform: [
+                      { translateX },
+                      { translateY },
+                      { rotate: rotateZ },
+                      { scale },
+                    ],
+                  },
+                ]}
+              >
+                {renderSVG(el.type, el.id)}
+              </Animated.View>
+            );
+          })}
+        </View>
+      )}
     </View>
   );
 }
@@ -372,6 +475,16 @@ const styles = StyleSheet.create({
     flex: 1,
     zIndex: 1,
     elevation: 1,
+  },
+  leavesOverlay: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    zIndex: 2,
+    elevation: 2,
+    overflow: 'hidden',
   },
   soundPill: {
     position: 'absolute',

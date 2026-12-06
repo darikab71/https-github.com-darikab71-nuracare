@@ -72,7 +72,7 @@ function renderSVG(type, id) {
   }
 }
 
-export default function FloatingLeaves({ count = 10 }) {
+export default function FloatingLeaves({ count = 10, enabled = true }) {
   const elements = useMemo(() => (
     Array.from({ length: count }).map((_, i) => {
       const type = svgTypes[i % svgTypes.length];
@@ -90,6 +90,8 @@ export default function FloatingLeaves({ count = 10 }) {
       };
     })
   ), [count]);
+
+  if (!enabled) return null;
 
   return (
     <div className="leaf-container" aria-hidden="true">

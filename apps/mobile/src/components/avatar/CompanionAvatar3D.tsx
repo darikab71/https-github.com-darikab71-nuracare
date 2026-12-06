@@ -237,6 +237,8 @@ const styles = StyleSheet.create({
 
   // Touch stage
   avatarTouchStage: {
+    width: '100%',
+    height: 185,
     alignItems: 'center',
     justifyContent: 'center',
     zIndex: 10,

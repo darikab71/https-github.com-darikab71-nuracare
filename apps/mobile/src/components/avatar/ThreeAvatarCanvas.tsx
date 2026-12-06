@@ -1,6 +1,15 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { View, StyleSheet, Platform, TouchableOpacity } from 'react-native';
 import * as THREE from 'three';
+import Svg, {
+  Circle as SvgCircle,
+  Ellipse as SvgEllipse,
+  Path as SvgPath,
+  Rect as SvgRect,
+  Defs as SvgDefs,
+  RadialGradient as SvgRadialGradient,
+  Stop as SvgStop,
+} from 'react-native-svg';
 
 let WebView: any = null;
 if (Platform.OS !== 'web') {
@@ -48,6 +57,8 @@ export default function ThreeAvatarCanvas({
 
   // Tap reaction animation state
   const tapAnimTime = useRef(-1);
+  const [webViewLoaded, setWebViewLoaded] = useState(false);
+  const [webViewError, setWebViewError] = useState(false);
 
   useEffect(() => {
     if (Platform.OS !== 'web' || !containerRef.current) return;
@@ -579,6 +590,70 @@ export default function ThreeAvatarCanvas({
     }
   };
 
+  const renderSvgCompanion = () => {
+    const isNura = !isMale;
+    const skinColor = isNura ? '#E8B896' : '#E0A982';
+    const skinDark = '#B87A52';
+    const outfitColor = isNura ? '#1E5646' : '#22C55E';
+
+    return (
+      <Svg width={150} height={165} viewBox="-65 -72 130 144">
+        <SvgDefs>
+          <SvgRadialGradient id="auraGrad" cx="50%" cy="48%" r="50%">
+            <SvgStop offset="0" stopColor="#22C55E" stopOpacity="0.32" />
+            <SvgStop offset="1" stopColor="#22C55E" stopOpacity="0" />
+          </SvgRadialGradient>
+          <SvgRadialGradient id="faceGrad" cx="38%" cy="35%" r="60%">
+            <SvgStop offset="0" stopColor="#F5CEB0" />
+            <SvgStop offset="0.7" stopColor={skinColor} />
+            <SvgStop offset="1" stopColor={skinDark} />
+          </SvgRadialGradient>
+        </SvgDefs>
+        <SvgCircle cx="0" cy="0" r="62" fill="url(#auraGrad)" />
+        <SvgCircle cx="-42" cy="-36" r="2.2" fill="#86EFAC" opacity="0.7" />
+        <SvgCircle cx="44" cy="-28" r="2.6" fill="#86EFAC" opacity="0.65" />
+        <SvgCircle cx="-46" cy="24" r="1.9" fill="#86EFAC" opacity="0.55" />
+        <SvgCircle cx="40" cy="30" r="2.2" fill="#86EFAC" opacity="0.6" />
+        <SvgPath d="M -36 72 C -36 42, -18 36, 0 36 C 18 36, 36 42, 36 72 Z" fill={outfitColor} />
+        {isNura && <SvgPath d="M -10 38 L 10 38 L 0 54 Z" fill="#FFFFFF" />}
+        <SvgRect x="-9" y="25" width="18" height="15" fill={skinDark} rx="6" />
+        {isNura ? (
+          <>
+            <SvgCircle cx="0" cy="-46" r="17" fill="#241711" />
+            <SvgCircle cx="0" cy="-8" r="39" fill="#241711" />
+            <SvgEllipse cx="0" cy="-33" rx="15" ry="4" fill="none" stroke="#15803D" strokeWidth="4" />
+          </>
+        ) : (
+          <>
+            <SvgCircle cx="0" cy="-14" r="39" fill="#241711" />
+            <SvgCircle cx="-19" cy="-24" r="17" fill="#241711" />
+            <SvgCircle cx="19" cy="-24" r="17" fill="#241711" />
+          </>
+        )}
+        <SvgEllipse cx="0" cy="-2" rx="33" ry="39" fill="url(#faceGrad)" />
+        {isNura && (
+          <>
+            <SvgCircle cx="-34" cy="6" r="5" fill="none" stroke="#F59E0B" strokeWidth="2.4" />
+            <SvgCircle cx="34" cy="6" r="5" fill="none" stroke="#F59E0B" strokeWidth="2.4" />
+          </>
+        )}
+        <SvgEllipse cx="-18" cy="8" rx="7" ry="4" fill="#F472B6" opacity="0.28" />
+        <SvgEllipse cx="18" cy="8" rx="7" ry="4" fill="#F472B6" opacity="0.28" />
+        <SvgEllipse cx="-14" cy="-2" rx="7.2" ry="9" fill="#FFFFFF" />
+        <SvgEllipse cx="14" cy="-2" rx="7.2" ry="9" fill="#FFFFFF" />
+        <SvgCircle cx="-14" cy="-1" r="4.4" fill="#1F1917" />
+        <SvgCircle cx="14" cy="-1" r="4.4" fill="#1F1917" />
+        <SvgCircle cx="-15.8" cy="-3.4" r="1.9" fill="#FFFFFF" />
+        <SvgCircle cx="12.2" cy="-3.4" r="1.9" fill="#FFFFFF" />
+        <SvgCircle cx="-14" cy="-2" r="11" fill="none" stroke="#1E293B" strokeWidth="2.2" />
+        <SvgCircle cx="14" cy="-2" r="11" fill="none" stroke="#1E293B" strokeWidth="2.2" />
+        <SvgPath d="M -3 -3 L 3 -3" stroke="#1E293B" strokeWidth="2.2" />
+        <SvgPath d="M -2.5 10 Q 0 13 2.5 10" fill="none" stroke={skinDark} strokeWidth="1.8" strokeLinecap="round" />
+        <SvgPath d="M -7.5 16 Q 0 23 7.5 16" fill="none" stroke="#D97768" strokeWidth="2.4" strokeLinecap="round" />
+      </Svg>
+    );
+  };
+
   return (
     <View style={styles.canvasContainer}>
       {Platform.OS === 'web' ? (
@@ -594,11 +669,28 @@ export default function ThreeAvatarCanvas({
           }}
           onClick={handleTriggerTap}
         />
-      ) : WebView ? (
-        <WebView
-          originWhitelist={['*']}
-          source={{
-            html: `
+      ) : WebView && !webViewError ? (
+        <View style={styles.nativeWebViewWrap}>
+          {!webViewLoaded && (
+            <TouchableOpacity
+              onPress={handleTriggerTap}
+              activeOpacity={0.9}
+              style={styles.nativeFallbackOverlay}
+            >
+              {renderSvgCompanion()}
+            </TouchableOpacity>
+          )}
+          <WebView
+            originWhitelist={['*']}
+            javaScriptEnabled={true}
+            domStorageEnabled={true}
+            allowsInlineMediaPlayback={true}
+            overScrollMode="never"
+            nestedScrollEnabled={false}
+            onLoadEnd={() => setWebViewLoaded(true)}
+            onError={() => setWebViewError(true)}
+            source={{
+              html: `
 <!DOCTYPE html>
 <html>
 <head>
@@ -608,38 +700,51 @@ export default function ThreeAvatarCanvas({
     #canvas-box { width:100%; height:100%; display:flex; justify-content:center; align-items:center; position:relative; }
     canvas { display:block; width:100%; height:100%; }
   </style>
-  <!-- Native Offline Canvas Animation -->
 </head>
 <body>
   <div id="canvas-box">
     <canvas id="c"></canvas>
   </div>
   <script>
+    try {
     const canvas = document.getElementById('c');
-    const dpr = Math.min(window.devicePixelRatio || 2, 2);
-    const w = window.innerWidth;
-    const h = window.innerHeight;
-    canvas.width = w * dpr;
-    canvas.height = h * dpr;
     const ctx = canvas.getContext('2d');
-    ctx.scale(dpr, dpr);
+    const dpr = Math.min(window.devicePixelRatio || 2, 2);
+    let w = 0;
+    let h = 0;
+
+    function syncSize() {
+      const nextW = window.innerWidth || document.documentElement.clientWidth || 320;
+      const nextH = window.innerHeight || document.documentElement.clientHeight || 185;
+      if (nextW > 0 && nextH > 0 && (nextW !== w || nextH !== h)) {
+        w = nextW;
+        h = nextH;
+        canvas.width = w * dpr;
+        canvas.height = h * dpr;
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      }
+    }
+
+    syncSize();
+    window.addEventListener('resize', syncSize);
+    document.addEventListener('DOMContentLoaded', syncSize);
+    window.addEventListener('load', syncSize);
 
     const isNura = ${!isMale};
-    const skinColor = isNura ? '#C68B59' : '#9E6941';
-    const skinDark = isNura ? '#A86C3E' : '#804F2D';
-    const hairColor = '#1A1412';
-    const blushColor = isNura ? 'rgba(239, 68, 68, 0.22)' : 'rgba(234, 88, 12, 0.16)';
+    const skinColor = isNura ? '#E8B896' : '#E0A982';
+    const skinDark = '#B87A52';
+    const hairColor = '#241711';
+    const blushColor = 'rgba(244, 114, 182, 0.28)';
 
-    // Ambient floating particles
     const particles = [];
-    for(let i = 0; i < 22; i++) {
+    for (let i = 0; i < 24; i++) {
       particles.push({
-        x: Math.random() * w,
-        y: Math.random() * h,
-        r: 1.2 + Math.random() * 2.2,
-        vx: (Math.random() - 0.5) * 0.4,
-        vy: -0.3 - Math.random() * 0.5,
-        alpha: 0.3 + Math.random() * 0.5
+        x: Math.random() * (w || 320),
+        y: Math.random() * (h || 185),
+        r: 1.4 + Math.random() * 2.2,
+        vx: (Math.random() - 0.5) * 0.45,
+        vy: -0.35 - Math.random() * 0.45,
+        alpha: 0.35 + Math.random() * 0.45
       });
     }
 
@@ -650,27 +755,32 @@ export default function ThreeAvatarCanvas({
     let tapScaleY = 1;
 
     function render() {
+      syncSize();
+      if (w <= 0 || h <= 0) {
+        requestAnimationFrame(render);
+        return;
+      }
+
       t += 0.024;
       ctx.clearRect(0, 0, w, h);
 
-      // 1. Draw particles
       particles.forEach(p => {
         p.x += p.vx;
         p.y += p.vy;
         if (p.y < 0) { p.y = h; p.x = Math.random() * w; }
+        if (p.x < 0) p.x = w;
+        if (p.x > w) p.x = 0;
         ctx.beginPath();
         ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
         ctx.fillStyle = 'rgba(134, 239, 172, ' + p.alpha + ')';
         ctx.fill();
       });
 
-      // 2. Character dynamics
-      const sway = Math.sin(t * 1.4) * 8;
-      const breath = Math.sin(t * 2.2) * 5;
+      const sway = Math.sin(t * 1.4) * 6;
+      const breath = Math.sin(t * 2.2) * 4;
       const cx = w / 2 + sway;
-      const cy = h / 2 + 10 + breath;
+      const cy = h / 2 - 4 + breath;
 
-      // Handle blink
       blinkTimer -= 0.024;
       if (blinkTimer <= 0) {
         blink = 1;
@@ -684,92 +794,140 @@ export default function ThreeAvatarCanvas({
       ctx.translate(cx, cy);
       ctx.scale(tapScaleX, tapScaleY);
 
-      // Gentle glow behind head
-      const glowGrad = ctx.createRadialGradient(0, 0, 10, 0, 0, 75);
-      glowGrad.addColorStop(0, 'rgba(134, 239, 172, 0.28)');
-      glowGrad.addColorStop(1, 'rgba(134, 239, 172, 0)');
+      // Atmospheric aura
+      const glowGrad = ctx.createRadialGradient(0, 0, 12, 0, 0, 82);
+      glowGrad.addColorStop(0, 'rgba(34, 197, 94, 0.28)');
+      glowGrad.addColorStop(1, 'rgba(34, 197, 94, 0)');
       ctx.fillStyle = glowGrad;
       ctx.beginPath();
-      ctx.arc(0, 0, 75, 0, Math.PI * 2);
+      ctx.arc(0, 0, 82, 0, Math.PI * 2);
       ctx.fill();
 
-      // Hair Back / Afro / Bun
+      // Shoulders / Blazer or Hoodie
+      ctx.fillStyle = isNura ? '#1E5646' : '#22C55E';
+      ctx.beginPath();
+      ctx.ellipse(0, 56, 36, 22, 0, Math.PI, Math.PI * 2);
+      ctx.fill();
+      if (isNura) {
+        ctx.fillStyle = '#FFFFFF';
+        ctx.beginPath();
+        ctx.moveTo(-10, 38);
+        ctx.lineTo(10, 38);
+        ctx.lineTo(0, 54);
+        ctx.closePath();
+        ctx.fill();
+      }
+
+      // Neck
+      ctx.fillStyle = skinDark;
+      ctx.fillRect(-9, 26, 18, 16);
+
+      // Hair back & crown
       ctx.fillStyle = hairColor;
       ctx.beginPath();
       if (isNura) {
-        // High curly puff
-        ctx.arc(0, -32, 42, 0, Math.PI * 2);
-        ctx.arc(-22, -18, 30, 0, Math.PI * 2);
-        ctx.arc(22, -18, 30, 0, Math.PI * 2);
+        ctx.arc(0, -48, 18, 0, Math.PI * 2);
+        ctx.arc(0, -8, 40, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = '#15803D';
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.ellipse(0, -34, 15, 4, 0, 0, Math.PI * 2);
+        ctx.stroke();
       } else {
-        // Tapered fade
-        ctx.arc(0, -12, 42, 0, Math.PI * 2);
+        ctx.arc(0, -14, 40, 0, Math.PI * 2);
+        ctx.arc(-20, -24, 18, 0, Math.PI * 2);
+        ctx.arc(20, -24, 18, 0, Math.PI * 2);
+        ctx.fill();
       }
-      ctx.fill();
 
-      // Head / Face
-      ctx.fillStyle = skinColor;
+      // Face with 3D spherical shading
+      const faceGrad = ctx.createRadialGradient(-10, -12, 8, 0, 0, 44);
+      faceGrad.addColorStop(0, '#F5CEB0');
+      faceGrad.addColorStop(0.7, skinColor);
+      faceGrad.addColorStop(1, skinDark);
+      ctx.fillStyle = faceGrad;
       ctx.beginPath();
-      ctx.ellipse(0, 0, 36, 44, 0, 0, Math.PI * 2);
+      ctx.ellipse(0, -2, 34, 40, 0, 0, Math.PI * 2);
       ctx.fill();
 
-      // Subtle cheek blush
+      // Gold hoop earrings for Nura
+      if (isNura) {
+        ctx.strokeStyle = '#F59E0B';
+        ctx.lineWidth = 2.4;
+        ctx.beginPath();
+        ctx.arc(-35, 6, 5, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.arc(35, 6, 5, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+
+      // Cheek blush
       ctx.fillStyle = blushColor;
       ctx.beginPath();
-      ctx.ellipse(-20, 10, 8, 4, 0, 0, Math.PI * 2);
-      ctx.ellipse(20, 10, 8, 4, 0, 0, Math.PI * 2);
+      ctx.ellipse(-19, 8, 7.5, 4, 0, 0, Math.PI * 2);
+      ctx.ellipse(19, 8, 7.5, 4, 0, 0, Math.PI * 2);
       ctx.fill();
 
       // Eyes
-      const eyeY = 2;
-      const eyeSpacing = 16;
+      const eyeY = -2;
+      const eyeSpacing = 14;
       if (blink > 0) {
-        // Closed eye arcs
         ctx.strokeStyle = '#2D1B10';
-        ctx.lineWidth = 2.5;
+        ctx.lineWidth = 2.4;
         ctx.beginPath();
-        ctx.arc(-eyeSpacing, eyeY, 6, 0.1 * Math.PI, 0.9 * Math.PI, false);
+        ctx.arc(-eyeSpacing, eyeY, 6, 0.1 * Math.PI, 0.9 * Math.PI);
         ctx.stroke();
         ctx.beginPath();
-        ctx.arc(eyeSpacing, eyeY, 6, 0.1 * Math.PI, 0.9 * Math.PI, false);
+        ctx.arc(eyeSpacing, eyeY, 6, 0.1 * Math.PI, 0.9 * Math.PI);
         ctx.stroke();
       } else {
-        // Wide expressive eyes
         ctx.fillStyle = '#FFFFFF';
         ctx.beginPath();
-        ctx.ellipse(-eyeSpacing, eyeY, 8.5, 11, 0, 0, Math.PI * 2);
-        ctx.ellipse(eyeSpacing, eyeY, 8.5, 11, 0, 0, Math.PI * 2);
+        ctx.ellipse(-eyeSpacing, eyeY, 7.5, 9.5, 0, 0, Math.PI * 2);
+        ctx.ellipse(eyeSpacing, eyeY, 7.5, 9.5, 0, 0, Math.PI * 2);
         ctx.fill();
 
-        // Pupils
-        ctx.fillStyle = '#22140A';
+        ctx.fillStyle = '#1F1917';
         ctx.beginPath();
-        ctx.arc(-eyeSpacing, eyeY + 1, 5.5, 0, Math.PI * 2);
-        ctx.arc(eyeSpacing, eyeY + 1, 5.5, 0, Math.PI * 2);
+        ctx.arc(-eyeSpacing, eyeY + 1, 4.6, 0, Math.PI * 2);
+        ctx.arc(eyeSpacing, eyeY + 1, 4.6, 0, Math.PI * 2);
         ctx.fill();
 
-        // Eye glints
         ctx.fillStyle = '#FFFFFF';
         ctx.beginPath();
-        ctx.arc(-eyeSpacing - 2, eyeY - 2, 2.4, 0, Math.PI * 2);
-        ctx.arc(eyeSpacing - 2, eyeY - 2, 2.4, 0, Math.PI * 2);
-        ctx.arc(-eyeSpacing + 2, eyeY + 2, 1.2, 0, Math.PI * 2);
-        ctx.arc(eyeSpacing + 2, eyeY + 2, 1.2, 0, Math.PI * 2);
+        ctx.arc(-eyeSpacing - 1.8, eyeY - 1.8, 2, 0, Math.PI * 2);
+        ctx.arc(eyeSpacing - 1.8, eyeY - 1.8, 2, 0, Math.PI * 2);
         ctx.fill();
       }
 
+      // Signature Glasses
+      ctx.strokeStyle = '#1E293B';
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.arc(-eyeSpacing, eyeY, 11.5, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(eyeSpacing, eyeY, 11.5, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(-2.5, eyeY - 1);
+      ctx.lineTo(2.5, eyeY - 1);
+      ctx.stroke();
+
       // Nose
       ctx.strokeStyle = skinDark;
-      ctx.lineWidth = 2;
+      ctx.lineWidth = 1.8;
       ctx.beginPath();
-      ctx.arc(0, 14, 3, 0.2 * Math.PI, 0.8 * Math.PI);
+      ctx.arc(0, 10, 2.8, 0.2 * Math.PI, 0.8 * Math.PI);
       ctx.stroke();
 
       // Smile
-      ctx.strokeStyle = '#2D1B10';
-      ctx.lineWidth = 2.2;
+      ctx.strokeStyle = '#D97768';
+      ctx.lineWidth = 2.4;
       ctx.beginPath();
-      ctx.arc(0, 20, 8, 0.15 * Math.PI, 0.85 * Math.PI, false);
+      ctx.arc(0, 15, 8, 0.15 * Math.PI, 0.85 * Math.PI);
       ctx.stroke();
 
       ctx.restore();
@@ -794,21 +952,23 @@ export default function ThreeAvatarCanvas({
         window.ReactNativeWebView.postMessage('tap');
       }
     });
+    } catch (e) {}
   </script>
 </body>
 </html>
           `,
-          }}
-          style={{ width: '100%', height: 185, backgroundColor: 'transparent' }}
-          containerStyle={{ backgroundColor: 'transparent' }}
-          scrollEnabled={false}
-          bounces={false}
-          onMessage={(e) => {
-            if (e.nativeEvent.data === 'tap') {
-              handleTriggerTap();
-            }
-          }}
-        />
+            }}
+            style={{ width: '100%', height: 185, backgroundColor: 'transparent', opacity: 0.99 }}
+            containerStyle={{ width: '100%', height: 185, backgroundColor: 'transparent' }}
+            scrollEnabled={false}
+            bounces={false}
+            onMessage={(e: any) => {
+              if (e.nativeEvent.data === 'tap') {
+                handleTriggerTap();
+              }
+            }}
+          />
+        </View>
       ) : (
         <TouchableOpacity
           onPress={handleTriggerTap}
@@ -816,7 +976,7 @@ export default function ThreeAvatarCanvas({
           style={styles.canvasContainer}
         >
           <View style={styles.nativeFallbackBox}>
-            <View style={styles.nativeAvatarGlow} />
+            {renderSvgCompanion()}
           </View>
         </TouchableOpacity>
       )}
@@ -832,19 +992,28 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     overflow: 'hidden',
   },
-  nativeFallbackBox: {
-    width: 140,
-    height: 140,
-    borderRadius: 70,
+  nativeWebViewWrap: {
+    width: '100%',
+    height: 185,
+    position: 'relative',
     justifyContent: 'center',
     alignItems: 'center',
   },
-  nativeAvatarGlow: {
+  nativeFallbackOverlay: {
     position: 'absolute',
-    width: 160,
-    height: 160,
-    borderRadius: 80,
-    backgroundColor: 'rgba(134, 239, 172, 0.25)',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    justifyContent: 'center',
+    alignItems: 'center',
+    zIndex: 1,
+  },
+  nativeFallbackBox: {
+    width: 165,
+    height: 175,
+    justifyContent: 'center',
+    alignItems: 'center',
   },
 });
 

@@ -96,7 +96,16 @@ export default function OnboardingStep2() {
           keyboardShouldPersistTaps="handled"
         >
           <View style={styles.header}>
-            <TouchableOpacity onPress={() => router.back()} style={[styles.backBtn, { backgroundColor: theme.surfaceElevated, borderColor: theme.border }]}>
+            <TouchableOpacity
+              onPress={() => {
+                if (router.canGoBack()) {
+                  router.back();
+                } else {
+                  router.replace('/(auth)/onboarding/step1');
+                }
+              }}
+              style={[styles.backBtn, { backgroundColor: theme.surfaceElevated, borderColor: theme.border }]}
+            >
               <ArrowLeft size={22} color={theme.textPrimary} />
             </TouchableOpacity>
             <View style={[styles.stepPill, { backgroundColor: theme.accentGlow }]}>

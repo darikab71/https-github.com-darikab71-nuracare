@@ -4,6 +4,7 @@ import { supabase } from '@/lib/supabase';
 import { showToast, formatDate, stripThinkTags, stripJsonBlock, parseUrgencyFromContent } from '@/lib/utils';
 
 import WellnessScore from '@/components/shared/WellnessScore';
+import CompanionAvatar3D from '@/components/shared/CompanionAvatar3D';
 import { getDailyTip } from '@/data/discovery';
 
 const DynamicIcon = ({ name, ...props }) => {
@@ -47,6 +48,8 @@ function Home({ profile, setActivePage, t = (k)=>k, onOpenDownloadModal = () => 
         </div>
         <div className="date-badge">{formatDate(new Date())}</div>
       </div>
+
+      <CompanionAvatar3D profile={profile} onOpenChat={() => setActivePage('chat')} />
 
       {/* Mobile App Banner */}
       <div style={{

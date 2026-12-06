@@ -4,14 +4,20 @@ import { ThemeMode, ActiveTheme, ThemeTokens, THEME_MAP, lightTheme, darkTheme }
 import { storage } from '../storage/mmkv';
 
 const THEME_STORAGE_KEY = 'nuracare_theme_mode';
+const LEAVES_STORAGE_KEY = 'nuracare_floating_leaves';
+const WATER_STORAGE_KEY = 'nuracare_calm_water';
 
 interface ThemeContextType {
   themeMode: ThemeMode;
   activeTheme: ActiveTheme;
   isDark: boolean;
   theme: ThemeTokens;
+  floatingLeavesEnabled: boolean;
+  calmWaterEnabled: boolean;
   setThemeMode: (mode: ThemeMode) => void;
   toggleTheme: () => void;
+  toggleFloatingLeaves: () => void;
+  toggleCalmWater: () => void;
 }
 
 const ThemeContext = createContext<ThemeContextType>({
@@ -19,8 +25,12 @@ const ThemeContext = createContext<ThemeContextType>({
   activeTheme: 'light',
   isDark: false,
   theme: lightTheme,
+  floatingLeavesEnabled: true,
+  calmWaterEnabled: false,
   setThemeMode: () => {},
   toggleTheme: () => {},
+  toggleFloatingLeaves: () => {},
+  toggleCalmWater: () => {},
 });
 
 export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
@@ -37,6 +47,24 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     return 'system';
   });
 
+  const [floatingLeavesEnabled, setFloatingLeavesEnabled] = useState<boolean>(() => {
+    try {
+      const saved = storage.getString(LEAVES_STORAGE_KEY);
+      return saved === undefined || saved === null ? true : saved !== 'false';
+    } catch {
+      return true;
+    }
+  });
+
+  const [calmWaterEnabled, setCalmWaterEnabled] = useState<boolean>(() => {
+    try {
+      const saved = storage.getString(WATER_STORAGE_KEY);
+      return saved === 'true';
+    } catch {
+      return false;
+    }
+  });
+
   const setThemeMode = useCallback((mode: ThemeMode) => {
     setThemeModeState(mode);
     try {
@@ -44,6 +72,26 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     } catch (e) {
       console.warn('Failed to persist theme mode:', e);
     }
+  }, []);
+
+  const toggleFloatingLeaves = useCallback(() => {
+    setFloatingLeavesEnabled((prev) => {
+      const next = !prev;
+      try {
+        storage.set(LEAVES_STORAGE_KEY, String(next));
+      } catch {}
+      return next;
+    });
+  }, []);
+
+  const toggleCalmWater = useCallback(() => {
+    setCalmWaterEnabled((prev) => {
+      const next = !prev;
+      try {
+        storage.set(WATER_STORAGE_KEY, String(next));
+      } catch {}
+      return next;
+    });
   }, []);
 
   // Compute active theme from themeMode and system preference
@@ -71,10 +119,14 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       activeTheme,
       isDark,
       theme,
+      floatingLeavesEnabled,
+      calmWaterEnabled,
       setThemeMode,
       toggleTheme,
+      toggleFloatingLeaves,
+      toggleCalmWater,
     }),
-    [themeMode, activeTheme, isDark, theme, setThemeMode, toggleTheme]
+    [themeMode, activeTheme, isDark, theme, floatingLeavesEnabled, calmWaterEnabled, setThemeMode, toggleTheme, toggleFloatingLeaves, toggleCalmWater]
   );
 
   return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>;

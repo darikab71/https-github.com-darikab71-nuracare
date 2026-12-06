@@ -62,9 +62,9 @@ function AuthPage({ setOnboardingStep, setActivePage, useAuth, saveProfile, t = 
     <div className="onboarding-overlay" style={{display: 'flex', alignItems: 'center', justifyContent: 'center'}}>
       <div className="onboarding-bg-leaf"></div>
       <div className="full-page-form" style={{maxWidth: 400, margin: '0 auto', position: 'relative', zIndex: 10, width: '100%', padding: '20px'}}>
-        <div className="form-content-box" style={{background: 'rgba(255, 255, 255, 0.85)', backdropFilter: 'blur(20px)', WebkitBackdropFilter: 'blur(20px)', border: '1px solid rgba(255, 255, 255, 0.5)', borderRadius: '28px', padding: '44px 40px', boxShadow: '0 24px 64px rgba(34,197,94,0.12), 0 8px 24px rgba(0,0,0,0.04)'}}>
+        <div className="form-content-box" style={{background: 'var(--white)', border: '1px solid var(--border)', borderRadius: '28px', padding: '44px 40px', boxShadow: 'var(--shadow-md)', color: 'var(--text)'}}>
           <div className="step-header">
-            <button type="button" className="btn-back" onClick={() => setOnboardingStep(0)}><Icons.ArrowLeft size={16}/></button>
+            <button type="button" aria-label="Go back" className="btn-back" onClick={() => setOnboardingStep(0)}><Icons.ArrowLeft size={18}/></button>
           </div>
           <h2 className="step-title" style={{textAlign: 'center'}}>{isLogin ? 'Welcome Back' : 'Create an Account'}</h2>
           

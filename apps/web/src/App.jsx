@@ -130,6 +130,9 @@ export default function App() {
 
   const [downloadModalOpen, setDownloadModalOpen] = useState(false);
   const [webTheme, setWebTheme] = useState(() => localStorage.getItem('nuracare_web_theme') || 'system');
+  const [floatingLeavesEnabled, setFloatingLeavesEnabled] = useState(() => localStorage.getItem('nuracare_floating_leaves') !== 'false');
+  const [calmWaterEnabled, setCalmWaterEnabled] = useState(() => localStorage.getItem('nuracare_calm_water') === 'true');
+  const waterAudioRef = useRef(null);
 
   useEffect(() => {
     localStorage.setItem('nuracare_web_theme', webTheme);
@@ -137,6 +140,125 @@ export default function App() {
     const effectiveDark = webTheme === 'dark' || (webTheme === 'system' && prefersDark);
     document.documentElement.setAttribute('data-theme', effectiveDark ? 'dark' : 'light');
   }, [webTheme]);
+
+  useEffect(() => {
+    localStorage.setItem('nuracare_floating_leaves', String(floatingLeavesEnabled));
+  }, [floatingLeavesEnabled]);
+
+  useEffect(() => {
+    localStorage.setItem('nuracare_calm_water', String(calmWaterEnabled));
+    if (typeof window === 'undefined') return;
+    if (!waterAudioRef.current) {
+      const audio = new window.Audio('/water_stream.wav');
+      audio.loop = true;
+      audio.volume = 0.45;
+      waterAudioRef.current = audio;
+    }
+    const audio = waterAudioRef.current;
+    if (calmWaterEnabled) {
+      audio.play().catch(() => {});
+    } else {
+      audio.pause();
+    }
+    return () => {
+      audio.pause();
+    };
+  }, [calmWaterEnabled]);
+
+  const toggleThemeMode = () => setWebTheme((prev) => (prev === 'dark' ? 'light' : 'dark'));
+  const toggleFloatingLeaves = () => setFloatingLeavesEnabled((prev) => !prev);
+  const toggleCalmWater = () => setCalmWaterEnabled((prev) => !prev);
+
+  const renderAmbientThemeControls = (compact = false) => (
+    <div
+      style={{
+        display: 'flex',
+        alignItems: 'center',
+        gap: 6,
+        flexWrap: 'wrap',
+        ...(compact
+          ? {
+              position: 'fixed',
+              top: 16,
+              right: 16,
+              zIndex: 1100,
+              background: 'var(--white)',
+              border: '1px solid var(--border)',
+              borderRadius: '14px',
+              padding: '6px 8px',
+              boxShadow: 'var(--shadow-md)',
+            }
+          : { marginBottom: 10 }),
+      }}
+    >
+      <button
+        type="button"
+        onClick={toggleThemeMode}
+        title={webTheme === 'dark' ? 'Switch to Light mode' : 'Switch to Night mode'}
+        aria-label="Toggle Light and Night mode"
+        style={{
+          padding: '7px 10px',
+          borderRadius: '10px',
+          border: '1px solid var(--border)',
+          background: 'var(--bg)',
+          color: 'var(--text)',
+          cursor: 'pointer',
+          display: 'inline-flex',
+          alignItems: 'center',
+          gap: 5,
+          fontSize: 12,
+          fontWeight: 600,
+        }}
+      >
+        {webTheme === 'dark' ? <Icons.Sun size={14} /> : <Icons.Moon size={14} />}
+        <span>{webTheme === 'dark' ? 'Light' : 'Night'}</span>
+      </button>
+      <button
+        type="button"
+        onClick={toggleFloatingLeaves}
+        title="Turn Floating Leaves On or Off"
+        aria-pressed={floatingLeavesEnabled}
+        style={{
+          padding: '7px 10px',
+          borderRadius: '10px',
+          border: floatingLeavesEnabled ? '1px solid var(--green)' : '1px solid var(--border)',
+          background: floatingLeavesEnabled ? 'var(--green-light)' : 'var(--bg)',
+          color: floatingLeavesEnabled ? 'var(--green-dark)' : 'var(--text-muted)',
+          cursor: 'pointer',
+          display: 'inline-flex',
+          alignItems: 'center',
+          gap: 5,
+          fontSize: 12,
+          fontWeight: 600,
+        }}
+      >
+        <Icons.Leaf size={14} />
+        <span>Leaves {floatingLeavesEnabled ? 'ON' : 'OFF'}</span>
+      </button>
+      <button
+        type="button"
+        onClick={toggleCalmWater}
+        title="Turn Calm Water sound On or Off"
+        aria-pressed={calmWaterEnabled}
+        style={{
+          padding: '7px 10px',
+          borderRadius: '10px',
+          border: calmWaterEnabled ? '1px solid var(--green)' : '1px solid var(--border)',
+          background: calmWaterEnabled ? 'var(--green-light)' : 'var(--bg)',
+          color: calmWaterEnabled ? 'var(--green-dark)' : 'var(--text-muted)',
+          cursor: 'pointer',
+          display: 'inline-flex',
+          alignItems: 'center',
+          gap: 5,
+          fontSize: 12,
+          fontWeight: 600,
+        }}
+      >
+        {calmWaterEnabled ? <Icons.Volume2 size={14} /> : <Icons.Droplets size={14} />}
+        <span>Water {calmWaterEnabled ? 'ON' : 'OFF'}</span>
+      </button>
+    </div>
+  );
 
   useEffect(() => {
     // Verify Chapa subscription or payment redirect only against backend status endpoint
@@ -335,6 +457,8 @@ export default function App() {
     if (onboardingStep === -1) {
       return (
         <>
+          {renderAmbientThemeControls(true)}
+          <FloatingLeaves enabled={floatingLeavesEnabled} />
           <AuthPage setOnboardingStep={setOnboardingStep} setActivePage={setActivePage} useAuth={useAuth} saveProfile={saveProfile} t={t} />
           <ToastContainer />
         </>
@@ -345,7 +469,8 @@ export default function App() {
       return (
         <div className="landing-page">
           {downloadModalOpen && <DownloadAppModal isOpen={downloadModalOpen} onClose={() => setDownloadModalOpen(false)} />}
-          <FloatingLeaves />
+          {renderAmbientThemeControls(true)}
+          <FloatingLeaves enabled={floatingLeavesEnabled} />
           <div className="hero-section">
             <div className="hero-icon-wrap"><Icons.Leaf /></div>
             <h1 className="hero-title">NuraCare</h1>
@@ -464,14 +589,28 @@ export default function App() {
 
     return (
       <div className="onboarding-overlay">
+        {renderAmbientThemeControls(true)}
+        <FloatingLeaves enabled={floatingLeavesEnabled} />
         <div className="onboarding-bg-leaf"></div>
         <div className="full-page-form">
-          <div className="form-content-box" style={{ background: 'rgba(255, 255, 255, 0.85)', backdropFilter: 'blur(20px)', WebkitBackdropFilter: 'blur(20px)', border: '1px solid rgba(255, 255, 255, 0.5)', borderRadius: '28px', padding: '44px 40px', boxShadow: '0 24px 64px rgba(34,197,94,0.12), 0 8px 24px rgba(0,0,0,0.04)' }}>
+          <div className="form-content-box" style={{ background: 'var(--white)', border: '1px solid var(--border)', borderRadius: '28px', padding: '44px 40px', boxShadow: 'var(--shadow-md)', color: 'var(--text)' }}>
             {(onboardingStep === 1 || (user && onboardingStep === 0)) && (
               <div className="onboarding-step active">
                 <div className="step-header">
-                  <button className="btn-back" onClick={() => setOnboardingStep(0)}><Icons.ArrowLeft size={16} /></button>
-                  <span className="step-indicator">1 of 3</span>
+                  <button
+                    type="button"
+                    aria-label="Go back"
+                    className="btn-back"
+                    onClick={async () => {
+                      if (user) {
+                        await signOut();
+                      }
+                      setOnboardingStep(0);
+                    }}
+                  >
+                    <Icons.ArrowLeft size={18} />
+                  </button>
+                  <span className="step-indicator">1 of 4</span>
                 </div>
                 <h2 className="step-title">Let's get acquainted</h2>
                 <p className="step-desc">Tell us a bit about yourself so we can personalize your experience.</p>
@@ -554,14 +693,16 @@ export default function App() {
                     <Icons.MapPin size={18} color="var(--green)" /> Pin My Location
                   </button>
                 </div>
-                <button className="btn-primary" onClick={() => { if (obName) setOnboardingStep(2); else showToast("Please enter your name", "error"); }}>Continue</button>
+                <button type="button" className="btn-primary" onClick={() => { if (obName.trim()) setOnboardingStep(2); else showToast("Please enter your name", "error"); }}>
+                  Continue <Icons.ArrowRight size={18} style={{ marginLeft: 8 }} />
+                </button>
               </div>
             )}
             {onboardingStep === 2 && (
               <div className="onboarding-step active">
                 <div className="step-header">
-                  <button className="btn-back" onClick={() => setOnboardingStep(1)}><Icons.ArrowLeft size={16} /></button>
-                  <span className="step-indicator">2 of 3</span>
+                  <button type="button" aria-label="Go back" className="btn-back" onClick={() => setOnboardingStep(1)}><Icons.ArrowLeft size={18} /></button>
+                  <span className="step-indicator">2 of 4</span>
                 </div>
                 <h2 className="step-title">Your health baseline</h2>
                 <p className="step-desc">Do you have any of these common conditions? (Optional)</p>
@@ -646,27 +787,29 @@ export default function App() {
                   </>
                 )}
 
-                <button className="btn-primary" onClick={() => setOnboardingStep(3)} style={{ marginTop: 24 }}>Continue</button>
+                <button type="button" className="btn-primary" onClick={() => setOnboardingStep(3)} style={{ marginTop: 24 }}>
+                  Continue <Icons.ArrowRight size={18} style={{ marginLeft: 8 }} />
+                </button>
               </div>
             )}
             {onboardingStep === 3 && (
               <div className="onboarding-step active">
                 <div className="step-header">
-                  <button className="btn-back" onClick={() => setOnboardingStep(2)}><Icons.ArrowLeft size={16} /></button>
-                  <span className="step-indicator">3 of 3</span>
+                  <button type="button" aria-label="Go back" className="btn-back" onClick={() => setOnboardingStep(2)}><Icons.ArrowLeft size={18} /></button>
+                  <span className="step-indicator">3 of 4</span>
                 </div>
                 <h2 className="step-title">Regular Medications</h2>
                 <p className="step-desc">List any medications you take regularly to help Nura give safe advice. (Optional)</p>
                 <div className="form-group">
                   <MedTagInput tags={obMeds} setTags={setObMeds} placeholder="e.g. Metformin, Vitamin D... Press Enter to add" />
                 </div>
-                <button className="btn-primary" onClick={() => setOnboardingStep(4)}>Continue <Icons.ArrowRight size={18} style={{ marginLeft: 8 }} /></button>
+                <button type="button" className="btn-primary" onClick={() => setOnboardingStep(4)}>Continue <Icons.ArrowRight size={18} style={{ marginLeft: 8 }} /></button>
               </div>
             )}
             {onboardingStep === 4 && (
               <div className="onboarding-step active">
                 <div className="step-header">
-                  <button className="btn-back" onClick={() => setOnboardingStep(3)}><Icons.ArrowLeft size={16} /></button>
+                  <button type="button" aria-label="Go back" className="btn-back" onClick={() => setOnboardingStep(3)}><Icons.ArrowLeft size={18} /></button>
                   <span className="step-indicator">4 of 4</span>
                 </div>
                 <h2 className="step-title">Medical Records</h2>
@@ -687,7 +830,7 @@ export default function App() {
     <div className="main-app">
       <OfflineBanner />
       <DailyCheckIn isGlobal={true} />
-      <FloatingLeaves />
+      <FloatingLeaves enabled={floatingLeavesEnabled} />
       <div className={`sidebar-overlay ${sidebarOpen ? 'open' : ''}`} onClick={() => setSidebarOpen(false)}></div>
       <aside className={`sidebar ${sidebarOpen ? 'open' : ''}`}>
         <div className="sidebar-logo">
@@ -733,19 +876,15 @@ export default function App() {
               <span className="nav-label">{t("new_session")}</span>
             </a>
           </div>
-          <div style={{ display: 'flex', gap: 6, marginBottom: 10 }}>
-            <select value={lang} onChange={(e) => setLang(e.target.value)} style={{ flex: 1, padding: '8px', borderRadius: '10px', border: '1px solid var(--border)', background: 'var(--bg)', color: 'var(--text)', fontFamily: 'var(--font)', outline: 'none' }}>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginBottom: 10 }}>
+            <select value={lang} onChange={(e) => setLang(e.target.value)} style={{ width: '100%', padding: '8px', borderRadius: '10px', border: '1px solid var(--border)', background: 'var(--bg)', color: 'var(--text)', fontFamily: 'var(--font)', outline: 'none' }}>
               <option value="en">English</option>
               <option value="am">አማርኛ</option>
             </select>
-            <button
-              type="button"
-              onClick={() => setWebTheme((prev) => (prev === 'dark' ? 'light' : 'dark'))}
-              title="Toggle theme"
-              style={{ padding: '8px 10px', borderRadius: '10px', border: '1px solid var(--border)', background: 'var(--bg)', color: 'var(--text)', cursor: 'pointer', display: 'flex', alignItems: 'center' }}
-            >
-              {webTheme === 'dark' ? <Icons.Sun size={15} /> : <Icons.Moon size={15} />}
-            </button>
+            <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--text-tertiary)', letterSpacing: '0.5px', marginTop: 2 }}>
+              NIGHT, LIGHT & AMBIENCE
+            </div>
+            {renderAmbientThemeControls(false)}
           </div>
           <NavItem icon={Icons.User} label={t("profile")} active={activePage === 'profile'} onClick={() => { setActivePage('profile'); setSidebarOpen(false); }} />
           <NavItem icon={Icons.Smartphone} label="Get Mobile App" active={false} onClick={() => { setDownloadModalOpen(true); setSidebarOpen(false); }} />

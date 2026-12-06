@@ -39,6 +39,9 @@ import {
   Eye,
   Smartphone,
   Sliders,
+  Leaf,
+  Droplets,
+  Volume2,
 } from 'lucide-react-native';
 import { TSOM_TYPES } from '../src/lib/ethiopianCalendar';
 import ThemeSelectorModal from '../src/components/theme/ThemeSelectorModal';
@@ -53,7 +56,17 @@ export default function ProfileScreen() {
   const { setScore } = useWellnessStore();
   const { profile, setProfile, clearProfile } = useProfile();
   const { signOut } = useAuth();
-  const { theme, isDark, themeMode, setThemeMode, activeTheme } = useTheme();
+  const {
+    theme,
+    isDark,
+    themeMode,
+    setThemeMode,
+    activeTheme,
+    floatingLeavesEnabled,
+    calmWaterEnabled,
+    toggleFloatingLeaves,
+    toggleCalmWater,
+  } = useTheme();
   
   const [showThemeModal, setShowThemeModal] = useState(false);
 
@@ -293,6 +306,63 @@ export default function ProfileScreen() {
                 </TouchableOpacity>
               );
             })}
+          </View>
+
+          {/* Floating Leaves & Calm Water Ambience Controls */}
+          <View style={[styles.pillsRow, { marginTop: 10 }]}>
+            <TouchableOpacity
+              style={[
+                styles.themePill,
+                {
+                  backgroundColor: floatingLeavesEnabled ? theme.accentDeep : theme.surfaceElevated,
+                  borderColor: floatingLeavesEnabled ? theme.accent : theme.borderSubtle,
+                },
+              ]}
+              onPress={toggleFloatingLeaves}
+              activeOpacity={0.8}
+            >
+              <Leaf size={14} color={floatingLeavesEnabled ? theme.accent : theme.textSecondary} />
+              <Text
+                style={[
+                  styles.themePillText,
+                  {
+                    color: floatingLeavesEnabled ? theme.accent : theme.textPrimary,
+                    fontWeight: floatingLeavesEnabled ? '700' : '600',
+                  },
+                ]}
+              >
+                Floating Leaves: {floatingLeavesEnabled ? 'ON' : 'OFF'}
+              </Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              style={[
+                styles.themePill,
+                {
+                  backgroundColor: calmWaterEnabled ? theme.accentDeep : theme.surfaceElevated,
+                  borderColor: calmWaterEnabled ? theme.accent : theme.borderSubtle,
+                },
+              ]}
+              onPress={toggleCalmWater}
+              activeOpacity={0.8}
+            >
+              {calmWaterEnabled ? (
+                <Volume2 size={14} color={theme.accent} />
+              ) : (
+                <Droplets size={14} color={theme.textSecondary} />
+              )}
+              <Text
+                style={[
+                  styles.themePillText,
+                  {
+                    color: calmWaterEnabled ? theme.accent : theme.textPrimary,
+                    fontWeight: calmWaterEnabled ? '700' : '600',
+                  },
+                ]}
+              >
+                Calm Water: {calmWaterEnabled ? 'ON' : 'OFF'}
+              </Text>
+            </TouchableOpacity>
           </View>
         </View>
 
