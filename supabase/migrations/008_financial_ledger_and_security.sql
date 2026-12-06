@@ -115,7 +115,50 @@ CREATE POLICY "Users can read own payout requests"
   ON public.payout_requests FOR SELECT
   USING (auth.uid() = user_id);
 
--- ─── 5. Authoritative User Subscriptions Table ───────────────────────────────
+-- ─── 5. Authoritative User Subscriptions & Plans Tables ───────────────────────
+CREATE TABLE IF NOT EXISTS public.subscription_plans (
+  id TEXT PRIMARY KEY CHECK (id IN ('basic', 'plus', 'premium')),
+  name TEXT NOT NULL,
+  amount NUMERIC(12, 2) NOT NULL CHECK (amount >= 0),
+  currency TEXT NOT NULL DEFAULT 'ETB' CHECK (currency IN ('ETB')),
+  duration_days INTEGER NOT NULL DEFAULT 30 CHECK (duration_days > 0),
+  is_active BOOLEAN NOT NULL DEFAULT TRUE,
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc', now())
+);
+
+ALTER TABLE public.subscription_plans ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS "Public can read active subscription plans" ON public.subscription_plans;
+CREATE POLICY "Public can read active subscription plans"
+  ON public.subscription_plans FOR SELECT
+  USING (is_active = TRUE);
+
+INSERT INTO public.subscription_plans (id, name, amount, currency, duration_days, is_active)
+VALUES
+  ('basic', 'Basic', 0.00, 'ETB', 30, TRUE),
+  ('plus', 'Plus', 150.00, 'ETB', 30, TRUE),
+  ('premium', 'Premium', 300.00, 'ETB', 30, TRUE)
+ON CONFLICT (id) DO NOTHING;
+
+-- Ensure new DB wallet accounts start at 0 loyalty points (no invented balances)
+ALTER TABLE public.wallet_accounts
+  ALTER COLUMN nura_points SET DEFAULT 0;
+
+-- Accept both 'self_report' and 'self_reported' in challenge_sessions to keep web/mobile aligned
+ALTER TABLE public.challenge_sessions
+  DROP CONSTRAINT IF EXISTS challenge_sessions_verification_method_check;
+
+ALTER TABLE public.challenge_sessions
+  ADD CONSTRAINT challenge_sessions_verification_method_check
+  CHECK (verification_method IN ('device', 'camera', 'location', 'mutual', 'evidence', 'self_report', 'self_reported'));
+
+ALTER TABLE public.challenge_sessions
+  DROP CONSTRAINT IF EXISTS challenge_sessions_verification_strength_check;
+
+ALTER TABLE public.challenge_sessions
+  ADD CONSTRAINT challenge_sessions_verification_strength_check
+  CHECK (verification_strength IN ('device', 'camera', 'location', 'mutual', 'evidence', 'self_report', 'self_reported'));
+
 CREATE TABLE IF NOT EXISTS public.user_subscriptions (
   user_id UUID PRIMARY KEY REFERENCES auth.users(id) ON DELETE CASCADE,
   plan_id TEXT NOT NULL CHECK (plan_id IN ('basic', 'plus', 'premium')),
@@ -205,7 +248,7 @@ BEGIN
     user_id, type, amount, currency, challenge_id, status, reference_id, notes, created_at
   )
   VALUES (
-    v_order.user_id, 'stake_entry', v_order.amount, v_order.currency,
+    v_order.user_id, 'stake_entry', -v_order.amount, v_order.currency,
     v_order.challenge_id, 'completed', v_order.merchant_reference,
     'Verified challenge entry stake via Chapa', timezone('utc', now())
   )
@@ -823,3 +866,196 @@ GRANT EXECUTE ON FUNCTION public.fn_reserve_withdrawal(UUID, NUMERIC, TEXT, TEXT
 
 REVOKE ALL ON FUNCTION public.fn_finalize_withdrawal(UUID, TEXT, TEXT, TEXT) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.fn_finalize_withdrawal(UUID, TEXT, TEXT, TEXT) TO service_role;
+
+-- ─── 10. Atomic Post-Completion Refund / Reversal / Dispute Settlement ────────
+CREATE OR REPLACE FUNCTION public.fn_reverse_completed_order(
+  p_order_id UUID,
+  p_new_status TEXT,
+  p_reason TEXT DEFAULT NULL
+)
+RETURNS JSONB
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public, auth
+AS $$
+DECLARE
+  v_order RECORD;
+  v_wallet RECORD;
+  v_new_balance NUMERIC(12, 2);
+  v_challenge RECORD;
+  v_new_gross NUMERIC(12, 2);
+  v_prize_pool NUMERIC(12, 2);
+  v_platform_pct NUMERIC;
+  v_creator_pct NUMERIC;
+  v_rev_ref TEXT;
+BEGIN
+  IF p_new_status NOT IN ('refunded', 'reversed', 'disputed') THEN
+    RETURN jsonb_build_object('success', false, 'error', 'Invalid reversal status: ' || p_new_status);
+  END IF;
+
+  SELECT * INTO v_order
+  FROM public.challenge_payment_orders
+  WHERE id = p_order_id
+  FOR UPDATE;
+
+  IF NOT FOUND THEN
+    RETURN jsonb_build_object('success', false, 'error', 'Order not found');
+  END IF;
+
+  IF v_order.status = p_new_status THEN
+    RETURN jsonb_build_object('success', true, 'already_reversed', true, 'status', v_order.status);
+  END IF;
+
+  IF v_order.status != 'completed' THEN
+    RETURN jsonb_build_object('success', false, 'error', 'Only completed orders can be reversed from status: ' || v_order.status);
+  END IF;
+
+  v_rev_ref := 'REV-' || v_order.merchant_reference;
+
+  UPDATE public.challenge_payment_orders
+  SET status = p_new_status,
+      metadata = v_order.metadata || jsonb_build_object(
+        'reversal_status', p_new_status,
+        'reversal_reason', COALESCE(p_reason, 'Provider ' || p_new_status),
+        'reversed_at', timezone('utc', now())
+      ),
+      updated_at = timezone('utc', now())
+  WHERE id = v_order.id;
+
+  IF v_order.payment_type = 'wallet_deposit' THEN
+    SELECT * INTO v_wallet
+    FROM public.wallet_accounts
+    WHERE user_id = v_order.user_id
+    FOR UPDATE;
+
+    IF FOUND THEN
+      v_new_balance := GREATEST(0, v_wallet.withdrawable_balance - v_order.amount);
+      UPDATE public.wallet_accounts
+      SET withdrawable_balance = v_new_balance,
+          updated_at = timezone('utc', now())
+      WHERE user_id = v_order.user_id;
+    ELSE
+      v_new_balance := 0;
+    END IF;
+
+    UPDATE public.wallet_transactions
+    SET status = p_new_status,
+        notes = COALESCE(p_reason, 'Deposit ' || p_new_status || ' by payment provider')
+    WHERE reference_id = v_order.merchant_reference;
+
+    INSERT INTO public.financial_ledger (
+      user_id, entry_type, direction, amount, currency, balance_after, reference_id, provider_reference, order_id, metadata
+    )
+    VALUES (
+      v_order.user_id, 'reversal', 'debit', v_order.amount, v_order.currency,
+      v_new_balance, v_rev_ref, v_order.provider_reference, v_order.id,
+      jsonb_build_object('status', p_new_status, 'reason', p_reason)
+    )
+    ON CONFLICT (reference_id) DO NOTHING;
+
+  ELSIF v_order.payment_type = 'challenge_entry' THEN
+    IF v_order.challenge_id IS NOT NULL THEN
+      SELECT * INTO v_challenge
+      FROM public.challenges
+      WHERE id = v_order.challenge_id
+      FOR UPDATE;
+
+      IF FOUND THEN
+        v_new_gross := GREATEST(0, COALESCE(v_challenge.gross_pool, 0) - v_order.amount);
+        v_platform_pct := COALESCE(v_challenge.platform_fee_pct, 10.0);
+        v_creator_pct := COALESCE(v_challenge.creator_reward_pct, 2.0);
+        v_prize_pool := GREATEST(0, v_new_gross - (v_new_gross * (v_platform_pct / 100.0)) - (v_new_gross * (v_creator_pct / 100.0)));
+
+        UPDATE public.challenges
+        SET gross_pool = v_new_gross,
+            prize_pool = ROUND(v_prize_pool, 2)
+        WHERE id = v_order.challenge_id;
+      END IF;
+
+      UPDATE public.challenge_members
+      SET status = 'disqualified',
+          stake_amount = GREATEST(0, stake_amount - v_order.amount)
+      WHERE challenge_id = v_order.challenge_id AND user_id = v_order.user_id;
+    END IF;
+
+    UPDATE public.wallet_transactions
+    SET status = p_new_status,
+        notes = COALESCE(p_reason, 'Challenge stake ' || p_new_status)
+    WHERE reference_id = v_order.merchant_reference;
+
+    INSERT INTO public.financial_ledger (
+      user_id, entry_type, direction, amount, currency, reference_id, provider_reference, challenge_id, order_id, metadata
+    )
+    VALUES (
+      v_order.user_id, 'reversal', 'credit', v_order.amount, v_order.currency,
+      v_rev_ref, v_order.provider_reference, v_order.challenge_id, v_order.id,
+      jsonb_build_object('status', p_new_status, 'reason', p_reason)
+    )
+    ON CONFLICT (reference_id) DO NOTHING;
+
+  ELSIF v_order.payment_type = 'subscription' THEN
+    UPDATE public.user_subscriptions
+    SET status = 'cancelled',
+        updated_at = timezone('utc', now())
+    WHERE user_id = v_order.user_id AND order_id = v_order.id;
+
+    INSERT INTO public.financial_ledger (
+      user_id, entry_type, direction, amount, currency, reference_id, provider_reference, order_id, metadata
+    )
+    VALUES (
+      v_order.user_id, 'reversal', 'credit', v_order.amount, v_order.currency,
+      v_rev_ref, v_order.provider_reference, v_order.id,
+      jsonb_build_object('status', p_new_status, 'reason', p_reason)
+    )
+    ON CONFLICT (reference_id) DO NOTHING;
+  END IF;
+
+  RETURN jsonb_build_object('success', true, 'order_id', v_order.id, 'status', p_new_status, 'reference', v_rev_ref);
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.fn_reverse_completed_order(UUID, TEXT, TEXT) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.fn_reverse_completed_order(UUID, TEXT, TEXT) TO service_role;
+
+-- ─── 11. Authenticated Non-Monetary Challenge XP Progression RPC ─────────────
+CREATE OR REPLACE FUNCTION public.fn_award_challenge_xp(
+  p_challenge_id UUID,
+  p_xp INTEGER DEFAULT 25,
+  p_points INTEGER DEFAULT 0
+)
+RETURNS JSONB
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public, auth
+AS $$
+DECLARE
+  v_uid UUID;
+  v_new_xp INTEGER;
+  v_new_pts INTEGER;
+BEGIN
+  v_uid := auth.uid();
+  IF v_uid IS NULL THEN
+    RETURN jsonb_build_object('success', false, 'error', 'Authentication required');
+  END IF;
+
+  IF NOT EXISTS (
+    SELECT 1 FROM public.challenge_members
+    WHERE challenge_id = p_challenge_id AND user_id = v_uid AND status = 'active'
+  ) THEN
+    RETURN jsonb_build_object('success', false, 'error', 'Not an active member of this challenge');
+  END IF;
+
+  INSERT INTO public.wallet_accounts (user_id, currency, nura_points, xp, updated_at)
+  VALUES (v_uid, 'ETB', GREATEST(0, LEAST(p_points, 100)), GREATEST(0, LEAST(p_xp, 100)), timezone('utc', now()))
+  ON CONFLICT (user_id) DO UPDATE SET
+    nura_points = wallet_accounts.nura_points + GREATEST(0, LEAST(p_points, 100)),
+    xp = wallet_accounts.xp + GREATEST(0, LEAST(p_xp, 100)),
+    updated_at = timezone('utc', now())
+  RETURNING xp, nura_points INTO v_new_xp, v_new_pts;
+
+  RETURN jsonb_build_object('success', true, 'xp', v_new_xp, 'nura_points', v_new_pts);
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.fn_award_challenge_xp(UUID, INTEGER, INTEGER) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.fn_award_challenge_xp(UUID, INTEGER, INTEGER) TO authenticated, service_role;

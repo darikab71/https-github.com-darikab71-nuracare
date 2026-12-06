@@ -5,13 +5,20 @@ export const TSOM_TYPES = {
 };
 
 /**
- * Approximate Ramadan check. 
- * Since Islamic calendar is lunar, this is a simplified mock for the hackathon
- * assuming Ramadan is occurring right now, or during specific months.
+ * Determines whether Ramadan (Hijri month 9) is active using the built-in
+ * Intl Islamic Umm al-Qura lunar calendar. Falls back safely to false if
+ * the host runtime lacks Islamic calendar ICU data.
  */
-export function isRamadanActive() {
-  // Mocking that Ramadan is currently active for demonstration purposes
-  return true;
+export function isRamadanActive(referenceDate = new Date()) {
+  try {
+    const parts = new Intl.DateTimeFormat('en-u-ca-islamic-umalqura', {
+      month: 'numeric',
+    }).formatToParts(referenceDate);
+    const monthPart = parts.find((p) => p.type === 'month');
+    return Number(monthPart?.value) === 9;
+  } catch {
+    return false;
+  }
 }
 
 export function isFastingToday(mode) {

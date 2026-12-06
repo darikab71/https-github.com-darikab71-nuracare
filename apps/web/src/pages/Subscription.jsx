@@ -30,7 +30,6 @@ export default function SubscriptionPage({ profile, onBack, onNavigateEnterprise
         },
         body: JSON.stringify({
           planId,
-          returnUrl: window.location.origin + '/subscription-return'
         })
       });
 
@@ -153,7 +152,7 @@ export default function SubscriptionPage({ profile, onBack, onNavigateEnterprise
               </div>
             ))}
           </div>
-          <button onClick={() => showToast('Enterprise plans require a custom setup. Please contact sales at enterprise@nuracare.com', 'success')} style={{ width: '100%', padding: 14, borderRadius: 12, border: '1px solid var(--text)', fontWeight: 600, cursor: 'pointer', background: 'transparent', color: 'var(--text)' }}>
+          <button onClick={() => showToast('Enterprise plans require a custom setup. Please contact sales at enterprise@nuracare.pro.et', 'success')} style={{ width: '100%', padding: 14, borderRadius: 12, border: '1px solid var(--text)', fontWeight: 600, cursor: 'pointer', background: 'transparent', color: 'var(--text)' }}>
             Contact Sales
           </button>
         </div>

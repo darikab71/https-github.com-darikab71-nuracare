@@ -1,8 +1,11 @@
-import { createClient } from '@supabase/supabase-js';
+import { createRequire } from 'module';
 import crypto from 'crypto';
 
+const require = createRequire(import.meta.url);
+
 // ─── Environment & Clients ───────────────────────────────────────────────────
-function getSupabase() {
+function defaultGetSupabase() {
+  const { createClient } = require('@supabase/supabase-js');
   const url = process.env.VITE_SUPABASE_URL || process.env.SUPABASE_URL;
   const key = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_SERVICE_KEY;
   if (!url || !key) {
@@ -13,6 +16,24 @@ function getSupabase() {
   });
 }
 
+let _getSupabaseImpl = defaultGetSupabase;
+let _fetchImpl = (...args) => globalThis.fetch(...args);
+
+function getSupabase() {
+  return _getSupabaseImpl();
+}
+
+export function __setTestDeps({ getSupabase: customGetSupabase, fetch: customFetch } = {}) {
+  if (customGetSupabase) _getSupabaseImpl = customGetSupabase;
+  if (customFetch) _fetchImpl = customFetch;
+}
+
+export function __resetTestDeps() {
+  _getSupabaseImpl = defaultGetSupabase;
+  _fetchImpl = (...args) => globalThis.fetch(...args);
+  rateBuckets.clear();
+}
+
 function generateRef(prefix = 'NC') {
   const ts = Date.now();
   const rand = crypto.randomBytes(4).toString('hex').toUpperCase();
@@ -21,7 +42,7 @@ function generateRef(prefix = 'NC') {
 
 const CHAPA_API_URL = process.env.CHAPA_API_URL || 'https://api.chapa.co/v1';
 
-const SUBSCRIPTION_PLANS = {
+const FALLBACK_SUBSCRIPTION_PLANS = {
   plus: { id: 'plus', name: 'Plus', amount: 150, currency: 'ETB' },
   premium: { id: 'premium', name: 'Premium', amount: 300, currency: 'ETB' },
 };
@@ -35,6 +56,43 @@ const ALLOWED_ORIGINS = new Set([
   'http://127.0.0.1:5173',
 ]);
 
+// Sliding-window in-memory rate limiter per IP/action (protects checkout & webhooks)
+const rateBuckets = new Map();
+export function checkRateLimit(req, bucketKey, maxRequests = 30, windowMs = 60_000) {
+  const forwarded = String(req.headers['x-forwarded-for'] || '').split(',')[0].trim();
+  const ip = forwarded || req.socket?.remoteAddress || 'unknown';
+  const key = `${bucketKey}:${ip}`;
+  const now = Date.now();
+  const history = (rateBuckets.get(key) || []).filter((ts) => now - ts < windowMs);
+  if (history.length >= maxRequests) {
+    return false;
+  }
+  history.push(now);
+  rateBuckets.set(key, history);
+  return true;
+}
+
+export function sanitizeReturnUrl(candidateUrl, defaultUrl) {
+  if (!candidateUrl || typeof candidateUrl !== 'string') return defaultUrl;
+  const trimmed = candidateUrl.trim();
+  if (
+    trimmed.startsWith('nuracare://') ||
+    trimmed.startsWith('exp://')
+  ) {
+    return trimmed;
+  }
+  try {
+    const parsed = new URL(trimmed);
+    const origin = `${parsed.protocol}//${parsed.host}`;
+    if (ALLOWED_ORIGINS.has(origin) && (parsed.protocol === 'https:' || parsed.hostname === 'localhost' || parsed.hostname === '127.0.0.1')) {
+      return parsed.toString();
+    }
+  } catch {
+    return defaultUrl;
+  }
+  return defaultUrl;
+}
+
 function applyCors(req, res) {
   const origin = req.headers.origin;
   if (origin && ALLOWED_ORIGINS.has(origin)) {
@@ -45,7 +103,7 @@ function applyCors(req, res) {
   res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization, X-Chapa-Signature, Chapa-Signature');
 }
 
-function timingSafeEqualHex(a, b) {
+export function timingSafeEqualHex(a, b) {
   if (!a || !b || typeof a !== 'string' || typeof b !== 'string') return false;
   const bufA = Buffer.from(a.trim(), 'utf8');
   const bufB = Buffer.from(b.trim(), 'utf8');
@@ -123,7 +181,7 @@ async function initializeChapaTransaction({
     },
   };
 
-  const response = await fetch(`${CHAPA_API_URL}/transaction/initialize`, {
+  const response = await _fetchImpl(`${CHAPA_API_URL}/transaction/initialize`, {
     method: 'POST',
     headers: {
       Authorization: `Bearer ${secretKey}`,
@@ -150,7 +208,7 @@ async function verifyChapaTransaction(txRef) {
     throw new Error('CHAPA_SECRET_KEY is not configured in server environment');
   }
 
-  const response = await fetch(`${CHAPA_API_URL}/transaction/verify/${encodeURIComponent(txRef)}`, {
+  const response = await _fetchImpl(`${CHAPA_API_URL}/transaction/verify/${encodeURIComponent(txRef)}`, {
     method: 'GET',
     headers: { Authorization: `Bearer ${secretKey}` },
   });
@@ -248,7 +306,8 @@ async function handleChallengeCheckout(req, res) {
   const host = req.headers.host || 'nuracare.pro.et';
   const protocol = host.includes('localhost') ? 'http' : 'https';
   const callbackUrl = `${protocol}://${host}/api/payment?action=verify-challenge-payment&merchant_ref=${merchantRef}`;
-  const finalReturnUrl = returnUrl || `${protocol}://${host}/?challenge=${challenge.id}&payment_status=verifying&ref=${merchantRef}`;
+  const defaultReturnUrl = `${protocol}://${host}/?challenge=${challenge.id}&challenge_payment=verifying&ref=${merchantRef}`;
+  const finalReturnUrl = sanitizeReturnUrl(returnUrl, defaultReturnUrl);
 
   try {
     const chapaResult = await initializeChapaTransaction({
@@ -336,7 +395,8 @@ async function handleWalletDeposit(req, res) {
   const host = req.headers.host || 'nuracare.pro.et';
   const protocol = host.includes('localhost') ? 'http' : 'https';
   const callbackUrl = `${protocol}://${host}/api/payment?action=verify-challenge-payment&merchant_ref=${merchantRef}`;
-  const finalReturnUrl = returnUrl || `${protocol}://${host}/?wallet_deposit=verifying&ref=${merchantRef}`;
+  const defaultReturnUrl = `${protocol}://${host}/?wallet_deposit=verifying&ref=${merchantRef}`;
+  const finalReturnUrl = sanitizeReturnUrl(returnUrl, defaultReturnUrl);
 
   try {
     const chapaResult = await initializeChapaTransaction({
@@ -421,13 +481,32 @@ async function handleChapaSubscriptionCheckout(req, res) {
   const user = auth.user;
 
   const { planId, planName, returnUrl } = req.body || {};
-  const normalizedPlan = String(planId || planName || 'premium').toLowerCase();
-  const plan = SUBSCRIPTION_PLANS[normalizedPlan];
-  if (!plan) {
+  const normalizedPlan = String(planId || planName || 'premium').toLowerCase().trim();
+  const supabase = getSupabase();
+
+  let plan = null;
+  const { data: dbPlan } = await supabase
+    .from('subscription_plans')
+    .select('id, name, amount, currency, is_active')
+    .eq('id', normalizedPlan)
+    .eq('is_active', true)
+    .maybeSingle();
+
+  if (dbPlan && Number(dbPlan.amount) > 0) {
+    plan = {
+      id: dbPlan.id,
+      name: dbPlan.name,
+      amount: Number(dbPlan.amount),
+      currency: dbPlan.currency || 'ETB',
+    };
+  } else {
+    plan = FALLBACK_SUBSCRIPTION_PLANS[normalizedPlan] || null;
+  }
+
+  if (!plan || Number(plan.amount) <= 0) {
     return res.status(400).json({ error: 'Invalid subscription plan. Allowed: plus, premium' });
   }
 
-  const supabase = getSupabase();
   const merchantRef = generateRef('NC-SUB');
 
   const { data: order, error: orderErr } = await supabase
@@ -458,7 +537,8 @@ async function handleChapaSubscriptionCheckout(req, res) {
   const host = req.headers.host || 'nuracare.pro.et';
   const protocol = host.includes('localhost') ? 'http' : 'https';
   const callbackUrl = `${protocol}://${host}/api/payment?action=verify-challenge-payment&merchant_ref=${merchantRef}`;
-  const finalReturnUrl = returnUrl || `${protocol}://${host}/?subscription_payment=verifying&ref=${merchantRef}`;
+  const defaultReturnUrl = `${protocol}://${host}/?subscription_payment=verifying&ref=${merchantRef}`;
+  const finalReturnUrl = sanitizeReturnUrl(returnUrl, defaultReturnUrl);
 
   try {
     const chapaResult = await initializeChapaTransaction({
@@ -515,18 +595,20 @@ async function verifyAndSettleOrder(merchantRef, optionalProviderRef = null) {
 
   const verification = await verifyChapaTransaction(merchantRef);
 
-  // Handle post-completion reversals/refunds/disputes
+  // Handle post-completion reversals/refunds/disputes atomically in SQL ledger
   if (order.status === 'completed') {
     if (verification.success && ['refunded', 'reversed', 'disputed'].includes(verification.status)) {
-      await supabase
-        .from('challenge_payment_orders')
-        .update({
-          status: verification.status,
-          metadata: { ...order.metadata, reversal_detected_at: new Date().toISOString() },
-          updated_at: new Date().toISOString(),
-        })
-        .eq('id', order.id);
-      return { success: true, status: verification.status, reversed: true, order };
+      const reason = `Chapa status transitioned to ${verification.status}`;
+      const { data: revResult, error: revErr } = await supabase.rpc('fn_reverse_completed_order', {
+        p_order_id: order.id,
+        p_new_status: verification.status,
+        p_reason: reason,
+      });
+      if (revErr || !revResult?.success) {
+        console.error('[Order Reversal Error]', revErr || revResult?.error);
+        return { success: false, error: revErr?.message || revResult?.error || 'Reversal failed', status: 500 };
+      }
+      return { success: true, status: verification.status, reversed: true, reversal: revResult, order };
     }
     return { success: true, alreadyCompleted: true, order };
   }
@@ -693,7 +775,9 @@ async function handleChapaWebhook(req, res) {
   //   chapa-signature   = HMAC-SHA256(secret, secret)
   const payloadSig = req.headers['x-chapa-signature'];
   const secretSig = req.headers['chapa-signature'];
-  const rawBody = typeof req.body === 'string' ? req.body : JSON.stringify(req.body || {});
+  const rawBody = typeof req.rawBody === 'string'
+    ? req.rawBody
+    : (typeof req.body === 'string' ? req.body : JSON.stringify(req.body || {}));
 
   if (isLiveKey && !webhookSecret) {
     return res.status(503).json({ error: 'Webhook verification secret not configured for live mode' });
@@ -721,7 +805,12 @@ async function handleChapaWebhook(req, res) {
     }
   }
 
-  const payload = typeof req.body === 'string' ? JSON.parse(req.body || '{}') : (req.body || {});
+  let payload;
+  try {
+    payload = typeof req.body === 'string' ? JSON.parse(req.body || '{}') : (req.body || {});
+  } catch {
+    return res.status(400).json({ error: 'Malformed JSON webhook payload' });
+  }
   const txRef = payload.tx_ref || payload.reference;
   const eventType = String(payload.event || 'charge.success').toLowerCase();
   const eventId = String(payload.id || `${txRef || 'evt'}-${eventType}`);
@@ -827,7 +916,7 @@ async function handleChapaBanks(req, res) {
   if (!secretKey) return res.status(503).json({ error: 'Chapa gateway not configured' });
 
   try {
-    const response = await fetch(`${CHAPA_API_URL}/banks`, {
+    const response = await _fetchImpl(`${CHAPA_API_URL}/banks`, {
       headers: { Authorization: `Bearer ${secretKey}` },
     });
     const data = await response.json();
@@ -886,7 +975,7 @@ async function handleWalletWithdraw(req, res) {
 
   // 2. Initiate Chapa Transfer
   try {
-    const transferRes = await fetch(`${CHAPA_API_URL}/transfers`, {
+    const transferRes = await _fetchImpl(`${CHAPA_API_URL}/transfers`, {
       method: 'POST',
       headers: {
         Authorization: `Bearer ${process.env.CHAPA_SECRET_KEY}`,
@@ -959,11 +1048,26 @@ async function handlePrizePayout(req, res) {
 }
 
 // ─── Main Dispatcher ─────────────────────────────────────────────────────────
+const ACTION_RATE_LIMITS = {
+  'challenge-checkout': { bucket: 'checkout', max: 20 },
+  'wallet-deposit': { bucket: 'checkout', max: 20 },
+  'join-from-wallet': { bucket: 'checkout', max: 20 },
+  'chapa-checkout': { bucket: 'checkout', max: 20 },
+  'wallet-withdraw': { bucket: 'withdraw', max: 10 },
+  'chapa-webhook': { bucket: 'webhook', max: 120 },
+  'prize-payout': { bucket: 'admin', max: 20 },
+  settlement: { bucket: 'admin', max: 20 },
+};
+
 export default async function handler(req, res) {
   applyCors(req, res);
   if (req.method === 'OPTIONS') return res.status(200).end();
 
   const action = req.query?.action || req.body?.action;
+  const limitRule = ACTION_RATE_LIMITS[action] || { bucket: 'payment-read', max: 60 };
+  if (!checkRateLimit(req, limitRule.bucket, limitRule.max, 60_000)) {
+    return res.status(429).json({ error: 'Too many requests. Please wait a moment before retrying.' });
+  }
 
   switch (action) {
     case 'challenge-checkout':

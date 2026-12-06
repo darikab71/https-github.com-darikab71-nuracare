@@ -2460,27 +2460,100 @@ function NutritionDashboard({ onBack, profile }) {
 
 function DigitalWellnessDashboard({ onBack }) {
   const [subTab, setSubTab] = useState('today');
-  const [screenTime, setScreenTime] = useState({ total: 258, social: 102, pickups: 48, balanceScore: 78 });
-  const [limits, setLimits] = useState([
-    { id: '1', name: 'Instagram & TikTok', type: 'social', limitMinutes: 45, usedMinutes: 38, enabled: true },
-    { id: '2', name: 'YouTube', type: 'entertainment', limitMinutes: 60, usedMinutes: 25, enabled: true },
-    { id: '3', name: 'Evening Wind-Down', type: 'bedtime', limitMinutes: 30, usedMinutes: 10, enabled: true },
-  ]);
+  const [focusLogs, setFocusLogs] = useState(() => {
+    try {
+      return JSON.parse(localStorage.getItem('nuracare_digital_focus_v1') || '[]');
+    } catch {
+      return [];
+    }
+  });
+  const [limits, setLimits] = useState(() => {
+    try {
+      const saved = localStorage.getItem('nuracare_digital_limits_v1');
+      if (saved) return JSON.parse(saved);
+    } catch {}
+    return [
+      { id: '1', name: 'Instagram & TikTok', type: 'social', limitMinutes: 45, enabled: true },
+      { id: '2', name: 'YouTube', type: 'entertainment', limitMinutes: 60, enabled: true },
+      { id: '3', name: 'Evening Wind-Down', type: 'bedtime', limitMinutes: 30, enabled: true },
+    ];
+  });
+  const [dailyCheckin, setDailyCheckin] = useState(() => {
+    try {
+      const saved = localStorage.getItem('nuracare_digital_checkin_v1');
+      if (saved) return JSON.parse(saved);
+    } catch {}
+    return { totalMinutes: 0, socialMinutes: 0, pickups: 0 };
+  });
   const [activeFocus, setActiveFocus] = useState(null);
-  const [focusTimer, setFocusTimer] = useState(0);
+  const [focusSecondsLeft, setFocusSecondsLeft] = useState(0);
+
+  useEffect(() => {
+    try { localStorage.setItem('nuracare_digital_limits_v1', JSON.stringify(limits)); } catch {}
+  }, [limits]);
+
+  useEffect(() => {
+    try { localStorage.setItem('nuracare_digital_checkin_v1', JSON.stringify(dailyCheckin)); } catch {}
+  }, [dailyCheckin]);
+
+  useEffect(() => {
+    if (!activeFocus || focusSecondsLeft <= 0) return;
+    const timer = setInterval(() => {
+      setFocusSecondsLeft((prev) => {
+        if (prev <= 1) {
+          clearInterval(timer);
+          const entry = {
+            title: activeFocus.title,
+            minutes: activeFocus.durationMinutes,
+            completedAt: new Date().toISOString(),
+          };
+          setFocusLogs((logs) => {
+            const updated = [entry, ...logs].slice(0, 20);
+            try { localStorage.setItem('nuracare_digital_focus_v1', JSON.stringify(updated)); } catch {}
+            return updated;
+          });
+          setActiveFocus(null);
+          return 0;
+        }
+        return prev - 1;
+      });
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [activeFocus, focusSecondsLeft]);
 
   const toggleLimit = (id) => {
     setLimits(prev => prev.map(l => l.id === id ? { ...l, enabled: !l.enabled } : l));
   };
 
   const startFocus = (title, duration) => {
-    setActiveFocus(title);
-    setFocusTimer(duration);
+    setActiveFocus({ title, durationMinutes: duration });
+    setFocusSecondsLeft(duration * 60);
   };
+
+  const formatMins = (mins) => `${Math.floor(mins / 60)}h ${mins % 60}m`;
+  const balanceScore = Math.max(20, Math.min(100, Math.round(100 - (dailyCheckin.totalMinutes / 6) - (dailyCheckin.socialMinutes / 4) + Math.min(15, focusLogs.length * 3))));
+  const hasLoggedExposure = dailyCheckin.totalMinutes > 0 || dailyCheckin.socialMinutes > 0 || dailyCheckin.pickups > 0;
 
   return (
     <div className="page active">
       <DashHeader title="Digital Wellness Hub" icon={<Icons.Smartphone size={24} color="#4338ca" />} onBack={onBack} />
+
+      {activeFocus && (
+        <div className="dash-card" style={{ background: '#312e81', color: '#ffffff', padding: '16px 20px', borderRadius: 16, marginBottom: 18, display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12 }}>
+          <div>
+            <div style={{ fontSize: 12, opacity: 0.85, textTransform: 'uppercase', fontWeight: 700 }}>Active Focus Session</div>
+            <div style={{ fontSize: 18, fontWeight: 800 }}>
+              {activeFocus.title} — {Math.floor(focusSecondsLeft / 60)}:{String(focusSecondsLeft % 60).padStart(2, '0')} remaining
+            </div>
+          </div>
+          <button
+            onClick={() => { setActiveFocus(null); setFocusSecondsLeft(0); }}
+            style={{ background: 'rgba(255,255,255,0.2)', color: '#fff', border: 'none', borderRadius: 10, padding: '8px 14px', fontWeight: 700, cursor: 'pointer' }}
+          >
+            End Early
+          </button>
+        </div>
+      )}
 
       {/* Segmented Sub-Navigation */}
       <div style={{ display: 'flex', gap: 8, marginBottom: 24, flexWrap: 'wrap' }}>
@@ -2521,14 +2594,57 @@ function DigitalWellnessDashboard({ onBack }) {
           <div className="dash-card" style={{ background: 'linear-gradient(135deg, #4338ca 0%, #312e81 100%)', color: '#ffffff', padding: 28, borderRadius: 20, marginBottom: 24 }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: 16 }}>
               <div>
-                <span style={{ fontSize: 12, fontWeight: 700, letterSpacing: '0.05em', opacity: 0.8, textTransform: 'uppercase' }}>Daily Screen Exposure</span>
-                <h2 style={{ fontSize: 36, fontWeight: 800, margin: '8px 0 4px', color: '#ffffff' }}>4h 18m</h2>
-                <p style={{ margin: 0, fontSize: 14, opacity: 0.85 }}>Balanced day • 32m below your daily ceiling</p>
+                <span style={{ fontSize: 12, fontWeight: 700, letterSpacing: '0.05em', opacity: 0.8, textTransform: 'uppercase' }}>Self-Tracked Screen Exposure</span>
+                <h2 style={{ fontSize: 36, fontWeight: 800, margin: '8px 0 4px', color: '#ffffff' }}>
+                  {hasLoggedExposure ? formatMins(dailyCheckin.totalMinutes) : 'Not logged today'}
+                </h2>
+                <p style={{ margin: 0, fontSize: 14, opacity: 0.85 }}>
+                  {hasLoggedExposure ? `${focusLogs.length} focus session(s) completed` : 'Browser sandbox cannot read OS screen time automatically — log your daily estimate below.'}
+                </p>
               </div>
               <div style={{ background: 'rgba(255,255,255,0.15)', padding: '12px 20px', borderRadius: 16, textAlign: 'center' }}>
                 <span style={{ fontSize: 11, opacity: 0.8, textTransform: 'uppercase' }}>Digital Balance</span>
-                <div style={{ fontSize: 28, fontWeight: 800 }}>{screenTime.balanceScore} / 100</div>
+                <div style={{ fontSize: 28, fontWeight: 800 }}>{hasLoggedExposure ? `${balanceScore} / 100` : '—'}</div>
               </div>
+            </div>
+          </div>
+
+          <div className="dash-card" style={{ padding: 20, marginBottom: 24 }}>
+            <h4 style={{ margin: '0 0 12px 0', fontSize: 15 }}>Log Today's Self-Reported Screen Usage</h4>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: 12 }}>
+              <label style={{ fontSize: 12, color: 'var(--text-muted)' }}>
+                Total Screen Time (min)
+                <input
+                  type="number"
+                  min={0}
+                  max={1440}
+                  value={dailyCheckin.totalMinutes}
+                  onChange={(e) => setDailyCheckin(prev => ({ ...prev, totalMinutes: Math.max(0, Number(e.target.value) || 0) }))}
+                  style={{ display: 'block', width: '100%', marginTop: 6, padding: '8px 10px', borderRadius: 10, border: '1px solid var(--border)' }}
+                />
+              </label>
+              <label style={{ fontSize: 12, color: 'var(--text-muted)' }}>
+                Social Media (min)
+                <input
+                  type="number"
+                  min={0}
+                  max={1440}
+                  value={dailyCheckin.socialMinutes}
+                  onChange={(e) => setDailyCheckin(prev => ({ ...prev, socialMinutes: Math.max(0, Number(e.target.value) || 0) }))}
+                  style={{ display: 'block', width: '100%', marginTop: 6, padding: '8px 10px', borderRadius: 10, border: '1px solid var(--border)' }}
+                />
+              </label>
+              <label style={{ fontSize: 12, color: 'var(--text-muted)' }}>
+                Pickups Today
+                <input
+                  type="number"
+                  min={0}
+                  max={500}
+                  value={dailyCheckin.pickups}
+                  onChange={(e) => setDailyCheckin(prev => ({ ...prev, pickups: Math.max(0, Number(e.target.value) || 0) }))}
+                  style={{ display: 'block', width: '100%', marginTop: 6, padding: '8px 10px', borderRadius: 10, border: '1px solid var(--border)' }}
+                />
+              </label>
             </div>
           </div>
 
@@ -2537,24 +2653,32 @@ function DigitalWellnessDashboard({ onBack }) {
               <div style={{ display: 'flex', alignItems: 'center', gap: 8, color: 'var(--text-muted)', fontSize: 13, marginBottom: 8 }}>
                 <Icons.Share2 size={16} color="#ec4899" /> Social Media
               </div>
-              <div style={{ fontSize: 24, fontWeight: 800, color: 'var(--text)' }}>1h 42m</div>
-              <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>40% of total usage</span>
+              <div style={{ fontSize: 24, fontWeight: 800, color: 'var(--text)' }}>
+                {hasLoggedExposure ? formatMins(dailyCheckin.socialMinutes) : '—'}
+              </div>
+              <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>
+                {dailyCheckin.totalMinutes > 0 ? `${Math.round((dailyCheckin.socialMinutes / dailyCheckin.totalMinutes) * 100)}% of total usage` : 'No daily log yet'}
+              </span>
             </div>
 
             <div className="dash-card" style={{ padding: 20 }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 8, color: 'var(--text-muted)', fontSize: 13, marginBottom: 8 }}>
                 <Icons.Unlock size={16} color="#3b82f6" /> Screen Pickups
               </div>
-              <div style={{ fontSize: 24, fontWeight: 800, color: 'var(--text)' }}>48 pickups</div>
-              <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>First pickup: 7:15 AM</span>
+              <div style={{ fontSize: 24, fontWeight: 800, color: 'var(--text)' }}>
+                {hasLoggedExposure ? `${dailyCheckin.pickups} pickups` : '—'}
+              </div>
+              <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>Self-tracked daily estimate</span>
             </div>
 
             <div className="dash-card" style={{ padding: 20 }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 8, color: 'var(--text-muted)', fontSize: 13, marginBottom: 8 }}>
-                <Icons.ShieldCheck size={16} color="#16a34a" /> Intentional Pause
+                <Icons.ShieldCheck size={16} color="#16a34a" /> Configured Limits
               </div>
-              <div style={{ fontSize: 24, fontWeight: 800, color: '#16a34a' }}>Active (3s)</div>
-              <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>Calming prompt before launch</span>
+              <div style={{ fontSize: 24, fontWeight: 800, color: '#16a34a' }}>
+                {limits.filter(l => l.enabled).length} / {limits.length} Active
+              </div>
+              <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>Mobile OS enforcement on Android/iOS</span>
             </div>
           </div>
         </div>
@@ -2562,14 +2686,14 @@ function DigitalWellnessDashboard({ onBack }) {
 
       {subTab === 'limits' && (
         <div className="dash-card" style={{ padding: 24 }}>
-          <h3 style={{ margin: '0 0 16px 0', fontSize: 18 }}>Active App & Website Limits</h3>
+          <h3 style={{ margin: '0 0 16px 0', fontSize: 18 }}>Configured App & Wind-Down Targets</h3>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
             {limits.map(l => (
               <div key={l.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: 16, background: 'var(--bg)', borderRadius: 14, border: '1px solid var(--border)' }}>
                 <div>
                   <div style={{ fontWeight: 700, fontSize: 15 }}>{l.name}</div>
                   <div style={{ fontSize: 13, color: 'var(--text-muted)', marginTop: 2 }}>
-                    Used {l.usedMinutes}m / {l.limitMinutes}m limit
+                    Daily target cap: {l.limitMinutes}m
                   </div>
                 </div>
                 <button
@@ -2624,13 +2748,13 @@ function DigitalWellnessDashboard({ onBack }) {
         <div className="dash-card" style={{ padding: 24 }}>
           <h3 style={{ margin: '0 0 16px 0', fontSize: 18 }}>Safe Browsing & Distraction Guard</h3>
           <p style={{ fontSize: 14, color: 'var(--text-muted)', marginBottom: 20 }}>
-            Blocks infinite scroll reels, algorithmic distraction loops, and predatory adult/gambling domains.
+            Blocks infinite scroll reels, algorithmic distraction loops, and predatory adult/gambling domains inside the NuraCare mobile app browser.
           </p>
           <div style={{ padding: 16, background: '#ecfdf5', borderRadius: 12, border: '1px solid #a7f3d0', display: 'flex', alignItems: 'center', gap: 12 }}>
             <Icons.ShieldCheck size={24} color="#16a34a" />
             <div>
-              <div style={{ fontWeight: 700, color: '#065f46', fontSize: 15 }}>Safe Browsing Protection Active</div>
-              <div style={{ color: '#047857', fontSize: 13 }}>36 distraction attempts filtered today.</div>
+              <div style={{ fontWeight: 700, color: '#065f46', fontSize: 15 }}>Safe Browsing Rules Configured</div>
+              <div style={{ color: '#047857', fontSize: 13 }}>System-level URL filtering runs inside the NuraCare mobile app.</div>
             </div>
           </div>
         </div>

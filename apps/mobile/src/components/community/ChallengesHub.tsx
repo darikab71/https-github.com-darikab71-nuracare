@@ -37,6 +37,8 @@ import {
 import CommunityMascot from './CommunityMascot';
 import WalletRewardsModal from './WalletRewardsModal';
 import { useTheme } from '../../context/ThemeContext';
+import { challengeEngine } from '../../services/challenge/challengeEngine';
+import { paymentGateway } from '../../services/payment/paymentGateway';
 
 interface ChallengesHubProps {
   challenges: CommunityChallenge[];
@@ -71,6 +73,20 @@ export default function ChallengesHub({
 
   // Nura AI Challenge Architect state
   const [showWallet, setShowWallet] = useState(false);
+  const [walletBalance, setWalletBalance] = useState<number>(() => challengeEngine.getWallet().withdrawableBalance);
+
+  const refreshWalletBalance = async () => {
+    const local = challengeEngine.getWallet();
+    setWalletBalance(local.withdrawableBalance || 0);
+    const synced = await paymentGateway.syncWallet();
+    if (synced) {
+      setWalletBalance(synced.withdrawableBalance || 0);
+    }
+  };
+
+  useEffect(() => {
+    refreshWalletBalance();
+  }, []);
   const [showNuraAiModal, setShowNuraAiModal] = useState<boolean>(false);
   const scrollViewRef = useRef<any>(null);
   const [chatMessages, setChatMessages] = useState<Array<{ id: string; sender: 'nura' | 'user'; text: string; isBlueprint?: boolean; blueprintData?: any }>>([
@@ -201,7 +217,9 @@ export default function ChallengesHub({
           activeOpacity={0.8}
         >
           <Wallet size={16} color={theme.accent} />
-          <Text style={{ fontSize: 14, fontWeight: '700', color: theme.textPrimary }}>4,250 ETB</Text>
+          <Text style={{ fontSize: 14, fontWeight: '700', color: theme.textPrimary }}>
+            {walletBalance.toLocaleString('en-US', { minimumFractionDigits: 0, maximumFractionDigits: 2 })} ETB
+          </Text>
         </TouchableOpacity>
       </View>
 
@@ -984,7 +1002,13 @@ export default function ChallengesHub({
         </KeyboardAvoidingView>
       </Modal>
 
-      <WalletRewardsModal visible={showWallet} onClose={() => setShowWallet(false)} />
+      <WalletRewardsModal
+        visible={showWallet}
+        onClose={() => {
+          setShowWallet(false);
+          refreshWalletBalance();
+        }}
+      />
     </ScrollView>
   );
 }

@@ -152,14 +152,12 @@ export default function AdaptiveHomeScreen() {
     }
   }, [timeOfDay]);
 
-  // Derive active biometrics from local records & store
+  // Derive active biometrics strictly from recorded check-ins
   const biometrics = useMemo(() => {
     const recentCheckin = checkIns.length > 0 ? checkIns[0] : null;
     return {
-      recoveryScore: recentCheckin?.energy ? Math.min(100, recentCheckin.energy * 10 + 15) : 84,
-      steps: 6240,
-      hydrationLiters: 1.4,
-      sleepDuration: '7h 42m'
+      recoveryScore: recentCheckin?.energy ? Math.min(100, recentCheckin.energy * 10 + 15) : '—',
+      hasCheckin: Boolean(recentCheckin),
     };
   }, [checkIns]);
 
@@ -341,7 +339,7 @@ export default function AdaptiveHomeScreen() {
             <CircleInfoTeller
               label="Wellness"
               value={biometrics.recoveryScore}
-              subtext="Optimal"
+              subtext={biometrics.hasCheckin ? 'From Check-in' : 'Log Check-in'}
               color={theme.accent}
               bgColor={isDark ? theme.surfaceElevated : '#f0fdf4'}
               textColor={theme.textPrimary}
@@ -349,7 +347,7 @@ export default function AdaptiveHomeScreen() {
             />
             <CircleInfoTeller
               label="Burnout"
-              value={burnoutAssessment.readinessScore || 88}
+              value={biometrics.hasCheckin ? burnoutAssessment.readinessScore : '—'}
               subtext={burnoutAssessment.state}
               color={burnoutAssessment.stateColor}
               bgColor={isDark ? theme.surfaceElevated : `${burnoutAssessment.stateColor}15`}

@@ -411,8 +411,8 @@ export class PaymentGatewayService {
           challengeWinnings: parseFloat(walletRow.challenge_winnings || 0),
           creatorRewards: parseFloat(walletRow.creator_rewards || 0),
           pendingRewards: parseFloat(walletRow.pending_rewards || 0),
-          nuraPoints: parseInt(walletRow.nura_points || 250),
-          xp: parseInt(walletRow.xp || 0),
+          nuraPoints: Number(walletRow.nura_points ?? 0),
+          xp: Number(walletRow.xp ?? 0),
           updatedAt: walletRow.updated_at || new Date().toISOString()
         };
         storage.set(WALLET_KEY, JSON.stringify(mappedWallet));

@@ -1,7 +1,9 @@
-import React, { useState } from 'react';
+import React, { useState, useMemo } from 'react';
 import { View, Text, StyleSheet, ScrollView, TouchableOpacity, SafeAreaView } from 'react-native';
 import { useTheme } from '../../context/ThemeContext';
 import { ArrowLeft } from 'lucide-react-native';
+import { getDigitalUsage, getAppLimits, getDigitalSettings } from '../../storage/digitalWellbeingStorage';
+import { computeDigitalBalanceScore } from '../../lib/digitalWellnessEngine';
 import { ScreenTimeCard } from './ScreenTimeCard';
 import { DigitalBalanceCard } from './DigitalBalanceCard';
 import { NuraCoachCard } from './NuraCoachCard';
@@ -26,21 +28,26 @@ export const DigitalWellbeingScreen: React.FC<DigitalWellbeingScreenProps> = ({ 
   const { theme } = useTheme();
   const [activeTab, setActiveTab] = useState('Overview');
 
-  // Mock data
-  const greeting = "Good Afternoon";
-  const balanceScore = 84;
+  const usage = useMemo(() => getDigitalUsage(), []);
+  const appLimits = useMemo(() => getAppLimits(), []);
+  const settings = useMemo(() => getDigitalSettings(), []);
+  const balanceResult = useMemo(() => computeDigitalBalanceScore(usage, appLimits), [usage, appLimits]);
+
+  const hour = new Date().getHours();
+  const greeting = hour < 12 ? 'Good Morning' : hour < 17 ? 'Good Afternoon' : 'Good Evening';
+  const balanceScore = balanceResult.score;
   const breakdown = {
-    focus: 24,
-    healthy: 18,
-    breaks: 16,
-    sleep: 10,
-    distraction: -12,
+    focus: Math.min(30, Math.round((usage.categories.work + usage.categories.education) / 3)),
+    healthy: Math.max(0, 20 - Math.round(usage.lateNightMinutes / 5)),
+    breaks: Math.max(5, 20 - Math.round(usage.appOpensCount / 8)),
+    sleep: settings.sleepModeEnabled ? 15 : 5,
+    distraction: -Math.min(25, Math.round(usage.socialMediaMinutes / 10)),
   };
   const categoryData = [
-    { category: 'Social', minutes: 85, color: '#FF6B6B' },
-    { category: 'Video', minutes: 62, color: '#9B51E0' },
-    { category: 'Work', minutes: 45, color: '#2D9CDB' },
-    { category: 'Education', minutes: 30, color: '#27AE60' },
+    { category: 'Social', minutes: usage.categories.social, color: '#FF6B6B' },
+    { category: 'Video', minutes: usage.categories.entertainment, color: '#9B51E0' },
+    { category: 'Work', minutes: usage.categories.work, color: '#2D9CDB' },
+    { category: 'Education', minutes: usage.categories.education, color: '#27AE60' },
   ];
 
   return (
@@ -89,28 +96,32 @@ export const DigitalWellbeingScreen: React.FC<DigitalWellbeingScreenProps> = ({ 
           <DigitalBalanceCard score={balanceScore} breakdown={breakdown} />
           
           <ScreenTimeCard 
-            totalMinutes={222}
-            trendMinutes={-15}
+            totalMinutes={usage.totalScreenMinutes}
+            trendMinutes={usage.totalScreenMinutes - usage.yesterdayScreenMinutes}
             dailyTargetMinutes={240}
           />
 
           <View style={styles.row}>
             <View style={[styles.halfCard, { backgroundColor: theme.surface, borderColor: theme.border }]}>
-              <Text style={[styles.halfCardTitle, { color: theme.textSecondary }]}>Focus Time</Text>
-              <Text style={[styles.halfCardValue, { color: theme.textPrimary }]}>1h 35m</Text>
+              <Text style={[styles.halfCardTitle, { color: theme.textSecondary }]}>Work & Study</Text>
+              <Text style={[styles.halfCardValue, { color: theme.textPrimary }]}>
+                {Math.floor((usage.categories.work + usage.categories.education) / 60)}h {(usage.categories.work + usage.categories.education) % 60}m
+              </Text>
             </View>
             <View style={[styles.halfCard, { backgroundColor: theme.surface, borderColor: theme.border }]}>
-              <Text style={[styles.halfCardTitle, { color: theme.textSecondary }]}>Top Distraction</Text>
-              <Text style={[styles.halfCardValue, { color: theme.textPrimary }]} numberOfLines={1}>Instagram</Text>
+              <Text style={[styles.halfCardTitle, { color: theme.textSecondary }]}>Top App</Text>
+              <Text style={[styles.halfCardValue, { color: theme.textPrimary }]} numberOfLines={1}>
+                {usage.topApps?.[0]?.name || 'None recorded'}
+              </Text>
             </View>
           </View>
 
           <NuraCoachCard 
-            message="You've been on Social Media for 1h 25m. Taking a 10-minute break now could improve your focus later."
+            message={balanceResult.opportunities[0] || 'Your digital rhythm looks balanced today.'}
             primaryActionLabel="Start Focus Mode"
             secondaryActionLabel="Not Now"
             onPrimaryAction={() => setActiveTab('Focus')}
-            onSecondaryAction={() => console.log('Dismissed')}
+            onSecondaryAction={() => {}}
           />
 
           <QuickActionsBar onSelectAction={(id) => {
@@ -122,18 +133,22 @@ export const DigitalWellbeingScreen: React.FC<DigitalWellbeingScreenProps> = ({ 
 
           <CategoryBreakdownCard 
             data={categoryData} 
-            totalMinutes={222} 
+            totalMinutes={usage.totalScreenMinutes}
           />
 
           <View style={[styles.statusCard, { backgroundColor: theme.surface, borderColor: theme.border }]}>
             <Text style={[styles.statusTitle, { color: theme.textPrimary }]}>Current Status</Text>
             <View style={styles.statusRow}>
-              <Text style={[styles.statusLabel, { color: theme.textSecondary }]}>Focus Mode</Text>
-              <Text style={[styles.statusValue, { color: theme.textDisabled }]}>OFF</Text>
+              <Text style={[styles.statusLabel, { color: theme.textSecondary }]}>Strict Mode</Text>
+              <Text style={[styles.statusValue, { color: settings.strictModeEnabled ? theme.accent : theme.textDisabled }]}>
+                {settings.strictModeEnabled ? 'ON' : 'OFF'}
+              </Text>
             </View>
             <View style={styles.statusRow}>
               <Text style={[styles.statusLabel, { color: theme.textSecondary }]}>Sleep Mode</Text>
-              <Text style={[styles.statusValue, { color: theme.textDisabled }]}>OFF</Text>
+              <Text style={[styles.statusValue, { color: settings.sleepModeEnabled ? theme.accent : theme.textDisabled }]}>
+                {settings.sleepModeEnabled ? 'ON' : 'OFF'}
+              </Text>
             </View>
           </View>
         </ScrollView>

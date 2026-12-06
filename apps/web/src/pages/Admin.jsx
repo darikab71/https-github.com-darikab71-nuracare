@@ -15,6 +15,8 @@ import {
 
 export default function AdminDashboard({ onBack }) {
   const [loading, setLoading] = useState(false);
+  const [adminSecret, setAdminSecret] = useState('');
+  const [liveConnected, setLiveConnected] = useState(false);
   const [maintenanceMode, setMaintenanceMode] = useState(false);
   const [maintenanceNotice, setMaintenanceNotice] = useState('NuraCare scheduled maintenance in progress.');
   const [featureFlags, setFeatureFlags] = useState({
@@ -28,11 +30,11 @@ export default function AdminDashboard({ onBack }) {
     offline_ai_cache: true,
   });
   const [systemStats, setSystemStats] = useState({
-    aiLatency: '240ms',
-    realtimeConnections: 42,
-    todayCheckins: 128,
-    activeVersion: '1.0.3 (Code 4)',
-    minSupported: '1.0.0 (Code 1)',
+    aiRouter: 'Unverified (Connect Admin Key)',
+    paymentsGateway: 'Unverified',
+    totalIngestedEvents: '—',
+    totalCommunityPosts: '—',
+    platformVersion: '—',
   });
   const [toastMsg, setToastMsg] = useState(null);
 
@@ -41,10 +43,41 @@ export default function AdminDashboard({ onBack }) {
     setTimeout(() => setToastMsg(null), 3000);
   };
 
+  const fetchLiveStats = async () => {
+    if (!adminSecret.trim()) {
+      showNotification('Enter your NuraCare admin key to query live platform telemetry.');
+      return;
+    }
+    setLoading(true);
+    try {
+      const res = await fetch('/api/admin', {
+        headers: { 'x-admin-secret': adminSecret.trim() },
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        throw new Error(data.error || 'Unauthorized');
+      }
+      setSystemStats({
+        aiRouter: data.activeServices?.aiRouter || 'Operational',
+        paymentsGateway: data.activeServices?.paymentsGateway || 'Configured',
+        totalIngestedEvents: data.metrics?.totalIngestedEvents ?? 0,
+        totalCommunityPosts: data.metrics?.totalCommunityPosts ?? 0,
+        platformVersion: data.platformVersion || '1.0.13',
+      });
+      setLiveConnected(true);
+      showNotification('Live platform telemetry synced from /api/admin.');
+    } catch (err) {
+      setLiveConnected(false);
+      showNotification(`Telemetry sync failed: ${err.message}`);
+    } finally {
+      setLoading(false);
+    }
+  };
+
   const handleToggleFlag = (key) => {
     const nextVal = !featureFlags[key];
     setFeatureFlags((prev) => ({ ...prev, [key]: nextVal }));
-    showNotification(`Feature flag "${key}" set to ${nextVal ? 'ENABLED' : 'DISABLED'}`);
+    showNotification(`Session preview flag "${key}" set to ${nextVal ? 'ENABLED' : 'DISABLED'} (deploy remote-config.json to persist globally)`);
   };
 
   const handleToggleMaintenance = () => {
@@ -52,8 +85,8 @@ export default function AdminDashboard({ onBack }) {
     setMaintenanceMode(nextState);
     showNotification(
       nextState
-        ? 'Maintenance mode activated across all clients.'
-        : 'Maintenance mode deactivated. Platform is live.'
+        ? 'Maintenance preview toggled ON (local preview only).'
+        : 'Maintenance preview toggled OFF.'
     );
   };
 
@@ -103,24 +136,48 @@ export default function AdminDashboard({ onBack }) {
         )}
       </div>
 
+      {/* Admin Telemetry Auth Bar */}
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap', background: 'var(--card-bg, #ffffff)', border: '1px solid var(--border)', borderRadius: 16, padding: '14px 18px', marginBottom: 20 }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13, color: 'var(--text-muted)' }}>
+          <Lock size={16} color={liveConnected ? '#16a34a' : '#f59e0b'} />
+          <span>{liveConnected ? 'Connected to live /api/admin telemetry.' : 'Enter your NURACARE_ADMIN_SECRET to load live backend metrics.'}</span>
+        </div>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+          <input
+            type="password"
+            value={adminSecret}
+            onChange={(e) => setAdminSecret(e.target.value)}
+            placeholder="Admin Secret Key"
+            style={{ padding: '8px 12px', borderRadius: 10, border: '1px solid var(--border)', fontSize: 13 }}
+          />
+          <button
+            onClick={fetchLiveStats}
+            disabled={loading}
+            style={{ padding: '8px 14px', borderRadius: 10, border: 'none', background: '#16a34a', color: '#fff', fontWeight: 700, fontSize: 13, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 6 }}
+          >
+            <RefreshCw size={14} /> {loading ? 'Syncing...' : 'Sync Telemetry'}
+          </button>
+        </div>
+      </div>
+
       {/* Health Overview Cards */}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 16, marginBottom: 28 }}>
         <div style={{ background: 'var(--card-bg, #ffffff)', padding: 18, borderRadius: 16, border: '1px solid var(--border)' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, color: '#16a34a', marginBottom: 8 }}>
             <Activity size={18} />
-            <span style={{ fontSize: 12, fontWeight: 700, textTransform: 'uppercase' }}>AI Router</span>
+            <span style={{ fontSize: 12, fontWeight: 700, textTransform: 'uppercase' }}>AI & Payment Services</span>
           </div>
-          <div style={{ fontSize: 20, fontWeight: 800 }}>Operational</div>
-          <div style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 4 }}>Avg Latency: {systemStats.aiLatency}</div>
+          <div style={{ fontSize: 18, fontWeight: 800 }}>{liveConnected ? 'Operational' : 'Unverified'}</div>
+          <div style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 4 }}>{systemStats.aiRouter}</div>
         </div>
 
         <div style={{ background: 'var(--card-bg, #ffffff)', padding: 18, borderRadius: 16, border: '1px solid var(--border)' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, color: '#0284c7', marginBottom: 8 }}>
             <Zap size={18} />
-            <span style={{ fontSize: 12, fontWeight: 700, textTransform: 'uppercase' }}>Realtime Hub</span>
+            <span style={{ fontSize: 12, fontWeight: 700, textTransform: 'uppercase' }}>Platform Metrics</span>
           </div>
-          <div style={{ fontSize: 20, fontWeight: 800 }}>Replicating</div>
-          <div style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 4 }}>Channels: {systemStats.realtimeConnections} Active</div>
+          <div style={{ fontSize: 18, fontWeight: 800 }}>{systemStats.totalIngestedEvents} Events</div>
+          <div style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 4 }}>Community Posts: {systemStats.totalCommunityPosts}</div>
         </div>
 
         <div style={{ background: 'var(--card-bg, #ffffff)', padding: 18, borderRadius: 16, border: '1px solid var(--border)' }}>
@@ -128,20 +185,20 @@ export default function AdminDashboard({ onBack }) {
             <Layers size={18} />
             <span style={{ fontSize: 12, fontWeight: 700, textTransform: 'uppercase' }}>Active Version</span>
           </div>
-          <div style={{ fontSize: 20, fontWeight: 800 }}>{systemStats.activeVersion}</div>
-          <div style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 4 }}>Min Allowed: {systemStats.minSupported}</div>
+          <div style={{ fontSize: 18, fontWeight: 800 }}>{systemStats.platformVersion}</div>
+          <div style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 4 }}>Chapa: {systemStats.paymentsGateway}</div>
         </div>
 
         <div style={{ background: 'var(--card-bg, #ffffff)', padding: 18, borderRadius: 16, border: '1px solid var(--border)' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, color: maintenanceMode ? '#dc2626' : '#16a34a', marginBottom: 8 }}>
             <ShieldAlert size={18} />
-            <span style={{ fontSize: 12, fontWeight: 700, textTransform: 'uppercase' }}>Platform State</span>
+            <span style={{ fontSize: 12, fontWeight: 700, textTransform: 'uppercase' }}>Preview State</span>
           </div>
-          <div style={{ fontSize: 20, fontWeight: 800, color: maintenanceMode ? '#dc2626' : '#16a34a' }}>
-            {maintenanceMode ? 'MAINTENANCE' : 'ALL SYSTEMS LIVE'}
+          <div style={{ fontSize: 18, fontWeight: 800, color: maintenanceMode ? '#dc2626' : '#16a34a' }}>
+            {maintenanceMode ? 'MAINTENANCE PREVIEW' : 'ONLINE'}
           </div>
           <div style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 4 }}>
-            {maintenanceMode ? 'Clients Locked' : 'Full Online Experience'}
+            {maintenanceMode ? 'Local session lock preview' : 'Normal client delivery'}
           </div>
         </div>
       </div>
@@ -211,7 +268,7 @@ export default function AdminDashboard({ onBack }) {
           Runtime Feature Toggles (Zero Binary Rebuild)
         </h3>
         <p style={{ margin: '0 0 20px', color: 'var(--text-muted)', fontSize: 14 }}>
-          Enable or disable capabilities on the fly across Mobile and Web without republishing to the App Store.
+          Local preview toggles for QA. Global rollout flags are served from <code>/api/config</code> via <code>remote-config.json</code>.
         </p>
 
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: 14 }}>
@@ -233,7 +290,7 @@ export default function AdminDashboard({ onBack }) {
                   {key.replace(/_/g, ' ')}
                 </div>
                 <div style={{ fontSize: 11, color: isEnabled ? '#16a34a' : 'var(--text-muted)' }}>
-                  {isEnabled ? '● Active in production' : '○ Disabled remotely'}
+                  {isEnabled ? '● Enabled (session preview)' : '○ Disabled (session preview)'}
                 </div>
               </div>
 

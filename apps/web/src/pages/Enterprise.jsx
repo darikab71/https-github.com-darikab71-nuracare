@@ -30,6 +30,11 @@ export default function EnterpriseDashboard({ onBack }) {
         </div>
       </div>
 
+      <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '12px 16px', borderRadius: 12, background: '#fefce8', border: '1px solid #fde047', color: '#854d0e', fontSize: 13, marginBottom: 20 }}>
+        <Icons.Info size={16} style={{ flexShrink: 0 }} />
+        <span><strong>Organization Preview Mode:</strong> Displaying sample organizational dataset. Connect a verified enterprise tenant workspace via Markova Technologies for live department telemetry.</span>
+      </div>
+
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 16, marginBottom: 32 }}>
         <div className="dash-card">
           <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 8, color: 'var(--text-muted)' }}>

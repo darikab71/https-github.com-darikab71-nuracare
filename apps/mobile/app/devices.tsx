@@ -1,99 +1,175 @@
-import React, { useState } from 'react';
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Alert } from 'react-native';
+import React, { useState, useEffect, useCallback } from 'react';
+import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Alert, ActivityIndicator } from 'react-native';
 import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import * as WebBrowser from 'expo-web-browser';
 import { useTheme } from '../src/context/ThemeContext';
-import { ChevronLeft, Activity, Link as LinkIcon, Unlink, PlayCircle, PauseCircle, Loader2, Footprints, HeartPulse, Moon, Flame, Circle, Watch, Heart } from 'lucide-react-native';
+import { supabase } from '../src/services/supabase/client';
+import { ChevronLeft, Activity, Link as LinkIcon, Unlink, PlayCircle, PauseCircle, Footprints, HeartPulse, Moon, Flame, Circle, Watch, Heart } from 'lucide-react-native';
+
+const API_BASE_URL = process.env.EXPO_PUBLIC_API_URL || 'https://nuracare.pro.et';
 
 export default function DevicesScreen() {
   const insets = useSafeAreaInsets();
   const { theme, isDark } = useTheme();
 
+  const [loading, setLoading] = useState(true);
+  const [busyProvider, setBusyProvider] = useState<string | null>(null);
+  const [userId, setUserId] = useState<string | null>(null);
   const [isFitbitConnected, setIsFitbitConnected] = useState(false);
   const [isOuraConnected, setIsOuraConnected] = useState(false);
-  const [isAppleConnected, setIsAppleConnected] = useState(false);
-  const [isGarminConnected, setIsGarminConnected] = useState(false);
-  
+
   const [isFitbitSyncActive, setIsFitbitSyncActive] = useState(false);
   const [isOuraSyncActive, setIsOuraSyncActive] = useState(false);
-  const [isAppleSyncActive, setIsAppleSyncActive] = useState(false);
-  const [isGarminSyncActive, setIsGarminSyncActive] = useState(false);
-  
-  const [readings, setReadings] = useState<any>({});
 
-  const handleFitbitConnect = () => {
-    setIsFitbitConnected(true);
-    setReadings((prev: any) => ({ ...prev, steps: 8432, heart_rate: 68 }));
-    Alert.alert('Success', 'Fitbit connected successfully.');
+  const [readings, setReadings] = useState<Record<string, number | undefined>>({});
+
+  const loadDeviceState = useCallback(async () => {
+    try {
+      const { data: { session } } = await supabase.auth.getSession();
+      const uid = session?.user?.id;
+      if (!uid || uid.startsWith('guest_')) {
+        setUserId(null);
+        setLoading(false);
+        return;
+      }
+      setUserId(uid);
+
+      const [{ data: profile }, { data: latestReadings }] = await Promise.all([
+        supabase.from('profiles').select('connected_devices, syncing_devices').eq('id', uid).maybeSingle(),
+        supabase.from('wearable_readings').select('steps, heart_rate, sleep_min, calories').eq('user_id', uid).order('reading_date', { ascending: false }).limit(1).maybeSingle(),
+      ]);
+
+      setIsFitbitConnected(profile?.connected_devices?.fitbit === true);
+      setIsOuraConnected(profile?.connected_devices?.oura === true);
+      setIsFitbitSyncActive(profile?.syncing_devices?.fitbit === true);
+      setIsOuraSyncActive(profile?.syncing_devices?.oura === true);
+
+      if (latestReadings) {
+        setReadings({
+          steps: latestReadings.steps ?? undefined,
+          heart_rate: latestReadings.heart_rate ?? undefined,
+          sleep_min: latestReadings.sleep_min ?? undefined,
+          calories: latestReadings.calories ?? undefined,
+        });
+      } else {
+        setReadings({});
+      }
+    } catch (err) {
+      console.warn('[Devices] Failed to load device telemetry:', err);
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    loadDeviceState();
+  }, [loadDeviceState]);
+
+  const connectOAuthProvider = async (provider: 'fitbit' | 'oura', label: string) => {
+    if (!userId) {
+      Alert.alert('Sign In Required', `Please sign in with your NuraCare account to connect ${label}.`);
+      return;
+    }
+    setBusyProvider(provider);
+    try {
+      const authUrl = `${API_BASE_URL}/api/wearables?provider=${provider}&action=auth&userId=${encodeURIComponent(userId)}`;
+      await WebBrowser.openAuthSessionAsync(authUrl);
+      await loadDeviceState();
+    } catch (err: any) {
+      Alert.alert('Connection Failed', err?.message || `Unable to open ${label} authorization.`);
+    } finally {
+      setBusyProvider(null);
+    }
   };
 
-  const handleFitbitDisconnect = () => {
-    setIsFitbitConnected(false);
-    setIsFitbitSyncActive(false);
-    setReadings((prev: any) => {
-      const { steps, heart_rate, ...rest } = prev;
-      return rest;
-    });
-    Alert.alert('Disconnected', 'Fitbit disconnected successfully.');
+  const disconnectOAuthProvider = async (provider: 'fitbit' | 'oura', label: string) => {
+    if (!userId) return;
+    setBusyProvider(provider);
+    try {
+      const { data: { session } } = await supabase.auth.getSession();
+      if (!session?.access_token) throw new Error('Authentication expired');
+      const res = await fetch(`${API_BASE_URL}/api/wearables?provider=${provider}&action=disconnect`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${session.access_token}`,
+        },
+        body: JSON.stringify({ userId }),
+      });
+      if (!res.ok) {
+        const payload = await res.json().catch(() => ({}));
+        throw new Error(payload.error || `Failed to disconnect ${label}`);
+      }
+      await loadDeviceState();
+      Alert.alert('Disconnected', `${label} disconnected successfully.`);
+    } catch (err: any) {
+      Alert.alert('Error', err?.message || `Unable to disconnect ${label}.`);
+    } finally {
+      setBusyProvider(null);
+    }
   };
 
-  const handleFitbitToggleSync = () => {
-    setIsFitbitSyncActive(!isFitbitSyncActive);
+  const toggleOAuthSync = async (provider: 'fitbit' | 'oura', currentlyActive: boolean) => {
+    if (!userId) return;
+    setBusyProvider(provider);
+    const nextState = !currentlyActive;
+    try {
+      const { data: { session } } = await supabase.auth.getSession();
+      if (!session?.access_token) throw new Error('Authentication expired');
+      const headers = {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${session.access_token}`,
+      };
+      const toggleRes = await fetch(`${API_BASE_URL}/api/wearables?action=sync-toggle`, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({ userId, provider, enableSync: nextState }),
+      });
+      if (!toggleRes.ok) throw new Error('Failed to update sync preference');
+
+      if (nextState) {
+        await fetch(`${API_BASE_URL}/api/wearables?provider=${provider}&action=sync`, {
+          method: 'POST',
+          headers,
+          body: JSON.stringify({ userId }),
+        });
+      }
+      await loadDeviceState();
+    } catch (err: any) {
+      Alert.alert('Sync Error', err?.message || 'Unable to update device sync.');
+    } finally {
+      setBusyProvider(null);
+    }
   };
 
-  const handleOuraConnect = () => {
-    setIsOuraConnected(true);
-    setReadings((prev: any) => ({ ...prev, sleep_min: 435, calories: 2450 }));
-    Alert.alert('Success', 'Oura Ring connected successfully.');
+  const handleFitbitConnect = () => connectOAuthProvider('fitbit', 'Fitbit / Google Health');
+  const handleFitbitDisconnect = () => disconnectOAuthProvider('fitbit', 'Fitbit');
+  const handleFitbitToggleSync = () => toggleOAuthSync('fitbit', isFitbitSyncActive);
+
+  const handleOuraConnect = () => connectOAuthProvider('oura', 'Oura Ring');
+  const handleOuraDisconnect = () => disconnectOAuthProvider('oura', 'Oura Ring');
+  const handleOuraToggleSync = () => toggleOAuthSync('oura', isOuraSyncActive);
+
+  const handleNativeSdkUnavailable = (label: string) => {
+    Alert.alert(
+      `${label} Integration`,
+      `${label} requires native OS health permissions (HealthKit / Garmin SDK) which are not enabled in this build. Use Fitbit / Google Health or Oura Ring OAuth sync for automatic telemetry.`
+    );
   };
 
-  const handleOuraDisconnect = () => {
-    setIsOuraConnected(false);
-    setIsOuraSyncActive(false);
-    setReadings((prev: any) => {
-      const { sleep_min, calories, ...rest } = prev;
-      return rest;
-    });
-    Alert.alert('Disconnected', 'Oura Ring disconnected successfully.');
-  };
+  const isAppleConnected = false;
+  const isGarminConnected = false;
+  const isAppleSyncActive = false;
+  const isGarminSyncActive = false;
+  const handleAppleConnect = () => handleNativeSdkUnavailable('Apple Health');
+  const handleAppleDisconnect = () => {};
+  const handleAppleToggleSync = () => {};
+  const handleGarminConnect = () => handleNativeSdkUnavailable('Garmin Connect');
+  const handleGarminDisconnect = () => {};
+  const handleGarminToggleSync = () => {};
 
-  const handleOuraToggleSync = () => {
-    setIsOuraSyncActive(!isOuraSyncActive);
-  };
-
-  const handleAppleConnect = () => {
-    setIsAppleConnected(true);
-    setReadings((prev: any) => ({ ...prev, steps: 9820, heart_rate: 64, calories: 2680 }));
-    Alert.alert('Success', 'Apple Health connected successfully.');
-  };
-
-  const handleAppleDisconnect = () => {
-    setIsAppleConnected(false);
-    setIsAppleSyncActive(false);
-    Alert.alert('Disconnected', 'Apple Health disconnected.');
-  };
-
-  const handleAppleToggleSync = () => {
-    setIsAppleSyncActive(!isAppleSyncActive);
-  };
-
-  const handleGarminConnect = () => {
-    setIsGarminConnected(true);
-    setReadings((prev: any) => ({ ...prev, steps: 11240, heart_rate: 61, sleep_min: 460 }));
-    Alert.alert('Success', 'Garmin device connected successfully.');
-  };
-
-  const handleGarminDisconnect = () => {
-    setIsGarminConnected(false);
-    setIsGarminSyncActive(false);
-    Alert.alert('Disconnected', 'Garmin device disconnected.');
-  };
-
-  const handleGarminToggleSync = () => {
-    setIsGarminSyncActive(!isGarminSyncActive);
-  };
-
-  const hasData = Object.keys(readings).length > 0;
+  const hasData = Object.values(readings).some((v) => v !== undefined && v !== null);
 
   return (
     <View style={[styles.container, { backgroundColor: theme.background }]}>
