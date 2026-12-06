@@ -46,6 +46,7 @@ import { useWellnessStore } from '../../src/store';
 import { saveCheckin, getCheckins } from '../../src/storage/checkinStorage';
 import { getCheckups, saveCheckup, deleteCheckup } from '../../src/storage/checkupsStorage';
 import { useTheme } from '../../src/context/ThemeContext';
+import { TourAnchor } from '../../src/context/TourContext';
 
 const MODERN_MOODS = [
   { id: 'radiant', label: 'Radiant', sub: 'High vitality', icon: Sun, val: 5, color: '#16a34a' },
@@ -227,7 +228,7 @@ export default function CheckupsScreen() {
       </View>
 
       {/* Segmented Control */}
-      <View style={[styles.segmentedControl, { backgroundColor: theme.surfaceElevated, borderColor: theme.borderSubtle }]}>
+      <TourAnchor tourId="checkups" style={[styles.segmentedControl, { backgroundColor: theme.surfaceElevated, borderColor: theme.borderSubtle }]}>
         <TouchableOpacity
           style={[styles.segmentBtn, section === 'daily' && [styles.segmentBtnActive, { backgroundColor: theme.surface }]]}
           onPress={() => setSection('daily')}
@@ -249,7 +250,7 @@ export default function CheckupsScreen() {
             Clinical Planner ({clinicalCheckups.length})
           </Text>
         </TouchableOpacity>
-      </View>
+      </TourAnchor>
 
       <ScrollView 
         style={styles.content} 

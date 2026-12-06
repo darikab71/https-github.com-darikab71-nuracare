@@ -1,118 +1,129 @@
-import React, { createContext, useContext, useState, useEffect, useCallback, useMemo, useRef } from 'react';
+import React, {
+  createContext,
+  useContext,
+  useState,
+  useEffect,
+  useCallback,
+  useMemo,
+  useRef,
+} from 'react';
+import { View, Platform, ViewProps } from 'react-native';
 import { router } from 'expo-router';
 import { storage } from '../storage/mmkv';
 import { useTheme } from './ThemeContext';
 
 export const TOUR_STORAGE_KEY = 'nuracare_guided_tour_v1_done';
 
+export interface TourTargetRect {
+  top: number;
+  left: number;
+  width: number;
+  height: number;
+}
+
 export interface TourStep {
   id: string;
   sectionLabel: string;
   title: string;
   description: string;
-  funFact: string;
-  accentColor: string;
   route: string;
-  opensThemeModal?: boolean;
+  targetId: string | null;
+  isCompletion?: boolean;
 }
 
 export const MOBILE_TOUR_STEPS: TourStep[] = [
   {
     id: 'home',
-    sectionLabel: 'Home & 3D Companion',
-    title: 'Meet Nura, Your Daily Guide!',
+    sectionLabel: 'Home & 3D companion',
+    title: 'Meet Nura on Home',
     description:
-      'Tap your interactive 3D companion anytime for quick motivation, and check your Wellness, Burnout, and Digital Balance rings right underneath.',
-    funFact: 'Pro tip: Tap Nura on Home for a playful bounce and daily wellness quote!',
-    accentColor: '#16a34a',
+      'Tap your 3D companion anytime for quick check-in prompts, and glance at your Wellness, Burnout, and Digital Balance scores right below.',
     route: '/(tabs)',
+    targetId: 'home',
   },
   {
     id: 'theme',
-    sectionLabel: 'Theme, Leaves & Calm Sound',
-    title: 'Customize Your Sanctuary!',
+    sectionLabel: 'Theme, leaves & audio',
+    title: 'Customize your atmosphere',
     description:
-      'Switch between Light Mode and Dark Mode, toggle Floating Leaves ON or OFF, and turn on our soothing nature soundscape right inside this Theme menu.',
-    funFact: 'Try tapping Leaves or Water Sound live while previewing!',
-    accentColor: '#059669',
+      'Tap the Theme button in the header to switch between Light and Dark modes, toggle Floating Leaves on or off, and play the calming soundscape.',
     route: '/(tabs)',
-    opensThemeModal: true,
+    targetId: 'theme',
   },
   {
     id: 'chat',
-    sectionLabel: 'Chat with Nura',
-    title: 'Your 24/7 Wellness Partner!',
+    sectionLabel: 'Nura AI chat',
+    title: 'Ask health questions anytime',
     description:
-      'We opened the Chat section for you! Ask Nura about symptoms, herbs, fasting-friendly nutrition, or sleep anytime in English, Amharic, or Oromiffa.',
-    funFact: 'Nura checks safety red-flags automatically for peace of mind.',
-    accentColor: '#0d9488',
+      'Chat with Nura about symptoms, nutrition, fasting, or recovery in English, Amharic, or Oromiffa using the composer below.',
     route: '/chat',
+    targetId: 'chat',
   },
   {
     id: 'checkups',
-    sectionLabel: 'Daily Checkups',
-    title: 'Quick 20-Second Check-Ins!',
+    sectionLabel: 'Daily checkups',
+    title: 'Log mood, energy, and rest',
     description:
-      'Here is your Daily Checkup hub. Track mood, energy, hydration, and symptoms daily so Nura catches fatigue and burnout early.',
-    funFact: 'Consistent check-ins unlock smart insights on Home!',
-    accentColor: '#2563eb',
+      'Switch between Daily Self-Ritual and Clinical Planner to record symptoms in seconds and catch fatigue early.',
     route: '/(tabs)/checkups',
+    targetId: 'checkups',
   },
   {
     id: 'medication',
-    sectionLabel: 'Medication Schedule',
-    title: 'Never Miss a Dose!',
+    sectionLabel: 'Medication',
+    title: 'Stay on schedule safely',
     description:
-      'Welcome to Medication! Organize prescriptions, supplements, and exact dosage timing with circadian-safe reminders.',
-    funFact: 'Tap any medication card to mark doses taken in one tap.',
-    accentColor: '#7c3aed',
+      'Organize daily doses, vitamins, and supplements aligned with your meals or fasting routine.',
     route: '/(tabs)/medication',
+    targetId: 'medication',
   },
   {
     id: 'lifestyle',
-    sectionLabel: 'Lifestyle & Natural Remedies',
-    title: 'Balance Mind, Fast & Body!',
+    sectionLabel: 'Lifestyle',
+    title: 'Track daily habits and balance',
     description:
-      'Explore Ethiopian & global herbs, guided breathwork resets, sleep habits, and digital wellbeing tools tailored to your fasting calendar.',
-    funFact: 'Great for mid-day mental resets or evening wind-downs!',
-    accentColor: '#d97706',
+      'Explore Ethiopian superfoods, hydration tracking, breathwork resets, and sleep habits tuned to your circadian rhythm.',
     route: '/(tabs)/lifestyle',
+    targetId: 'lifestyle',
   },
   {
     id: 'community',
-    sectionLabel: 'Community & Challenges',
-    title: 'Thrive Together, Stay Private!',
+    sectionLabel: 'Community',
+    title: 'Join private wellness challenges',
     description:
-      'Here is the Community tab! Join streak challenges and supportive wellness circles—your private medical logs always remain sealed on your device.',
-    funFact: 'You control privacy settings down to the smallest detail.',
-    accentColor: '#db2777',
+      'Switch across Discovery, Challenges, Community groups, and Inbox while keeping your private health metrics protected.',
     route: '/(tabs)/community',
+    targetId: 'community',
   },
   {
     id: 'finish',
-    sectionLabel: 'All Set!',
-    title: "You're Ready to Explore!",
+    sectionLabel: 'Complete',
+    title: 'You are ready to begin',
     description:
-      'That covers every corner of NuraCare! Have fun exploring at your own pace—you can always replay this interactive tour from Profile.',
-    funFact: 'Deep breath in, smile out—welcome to your calm sanctuary!',
-    accentColor: '#16a34a',
+      'You have explored every main section of NuraCare. You can replay this tour anytime from Profile.',
     route: '/(tabs)',
+    targetId: null,
+    isCompletion: true,
   },
 ];
+
+type MeasureFn = () => Promise<TourTargetRect | null>;
 
 interface TourContextType {
   tourActive: boolean;
   stepIndex: number;
   totalSteps: number;
   currentStep: TourStep;
-  autoPlay: boolean;
   hasSeenTour: boolean;
+  layoutTick: number;
   startTour: (fromBeginning?: boolean) => void;
   maybeStartFirstVisitTour: () => void;
   nextStep: () => void;
   prevStep: () => void;
   skipTour: () => void;
-  toggleAutoPlay: () => void;
+  registerTarget: (id: string, measureFn: MeasureFn) => () => void;
+  notifyLayout: () => void;
+  measureTarget: (id: string | null) => Promise<TourTargetRect | null>;
 }
 
 const TourContext = createContext<TourContextType>({
@@ -120,17 +131,17 @@ const TourContext = createContext<TourContextType>({
   stepIndex: 0,
   totalSteps: MOBILE_TOUR_STEPS.length,
   currentStep: MOBILE_TOUR_STEPS[0],
-  autoPlay: true,
   hasSeenTour: false,
+  layoutTick: 0,
   startTour: () => {},
   maybeStartFirstVisitTour: () => {},
   nextStep: () => {},
   prevStep: () => {},
   skipTour: () => {},
-  toggleAutoPlay: () => {},
+  registerTarget: () => () => {},
+  notifyLayout: () => {},
+  measureTarget: async () => null,
 });
-
-export const TOUR_AUTO_INTERVAL_MS = 6000;
 
 export const TourProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const { setThemeModalOpen } = useTheme();
@@ -143,24 +154,46 @@ export const TourProvider: React.FC<{ children: React.ReactNode }> = ({ children
   });
   const [tourActive, setTourActive] = useState(false);
   const [stepIndex, setStepIndex] = useState(0);
-  const [autoPlay, setAutoPlay] = useState(true);
+  const [layoutTick, setLayoutTick] = useState(0);
+
+  const targetsRef = useRef<Map<string, MeasureFn>>(new Map());
   const lastNavigatedStep = useRef<number>(-1);
+
+  const registerTarget = useCallback((id: string, measureFn: MeasureFn) => {
+    targetsRef.current.set(id, measureFn);
+    setLayoutTick((t) => t + 1);
+    return () => {
+      if (targetsRef.current.get(id) === measureFn) {
+        targetsRef.current.delete(id);
+      }
+    };
+  }, []);
+
+  const notifyLayout = useCallback(() => {
+    setLayoutTick((t) => t + 1);
+  }, []);
+
+  const measureTarget = useCallback(async (id: string | null): Promise<TourTargetRect | null> => {
+    if (!id) return null;
+    const fn = targetsRef.current.get(id);
+    if (!fn) return null;
+    try {
+      return await fn();
+    } catch {
+      return null;
+    }
+  }, []);
 
   const navigateToStepTarget = useCallback(
     (idx: number) => {
       const step = MOBILE_TOUR_STEPS[idx];
       if (!step) return;
       try {
-        if (step.opensThemeModal) {
-          router.replace('/(tabs)' as any);
-          setTimeout(() => setThemeModalOpen(true), 120);
+        setThemeModalOpen(false);
+        if (step.route === '/chat') {
+          router.push('/chat' as any);
         } else {
-          setThemeModalOpen(false);
-          if (step.route === '/chat') {
-            router.push('/chat' as any);
-          } else {
-            router.replace(step.route as any);
-          }
+          router.replace(step.route as any);
         }
       } catch {
         // Non-blocking route fallback
@@ -190,11 +223,11 @@ export const TourProvider: React.FC<{ children: React.ReactNode }> = ({ children
     (fromBeginning = true) => {
       const startIdx = fromBeginning ? 0 : stepIndex;
       lastNavigatedStep.current = -1;
+      setThemeModalOpen(false);
       setStepIndex(startIdx);
-      setAutoPlay(true);
       setTourActive(true);
     },
-    [stepIndex]
+    [stepIndex, setThemeModalOpen]
   );
 
   const maybeStartFirstVisitTour = useCallback(() => {
@@ -217,7 +250,6 @@ export const TourProvider: React.FC<{ children: React.ReactNode }> = ({ children
   }, [stepIndex, finishAndClose]);
 
   const prevStep = useCallback(() => {
-    setAutoPlay(false);
     setStepIndex((prev) => Math.max(0, prev - 1));
   }, []);
 
@@ -225,27 +257,12 @@ export const TourProvider: React.FC<{ children: React.ReactNode }> = ({ children
     finishAndClose();
   }, [finishAndClose]);
 
-  const toggleAutoPlay = useCallback(() => {
-    setAutoPlay((prev) => !prev);
-  }, []);
-
-  // Automatically open each section when step changes
   useEffect(() => {
     if (!tourActive) return;
     if (lastNavigatedStep.current === stepIndex) return;
     lastNavigatedStep.current = stepIndex;
     navigateToStepTarget(stepIndex);
   }, [tourActive, stepIndex, navigateToStepTarget]);
-
-  // Auto-advance timer when Auto-Play is active
-  useEffect(() => {
-    if (!tourActive || !autoPlay) return;
-    if (stepIndex >= MOBILE_TOUR_STEPS.length - 1) return;
-    const timer = setTimeout(() => {
-      nextStep();
-    }, TOUR_AUTO_INTERVAL_MS);
-    return () => clearTimeout(timer);
-  }, [tourActive, autoPlay, stepIndex, nextStep]);
 
   const currentStep = MOBILE_TOUR_STEPS[stepIndex] || MOBILE_TOUR_STEPS[0];
 
@@ -255,27 +272,31 @@ export const TourProvider: React.FC<{ children: React.ReactNode }> = ({ children
       stepIndex,
       totalSteps: MOBILE_TOUR_STEPS.length,
       currentStep,
-      autoPlay,
       hasSeenTour,
+      layoutTick,
       startTour,
       maybeStartFirstVisitTour,
       nextStep,
       prevStep,
       skipTour,
-      toggleAutoPlay,
+      registerTarget,
+      notifyLayout,
+      measureTarget,
     }),
     [
       tourActive,
       stepIndex,
       currentStep,
-      autoPlay,
       hasSeenTour,
+      layoutTick,
       startTour,
       maybeStartFirstVisitTour,
       nextStep,
       prevStep,
       skipTour,
-      toggleAutoPlay,
+      registerTarget,
+      notifyLayout,
+      measureTarget,
     ]
   );
 
@@ -283,3 +304,62 @@ export const TourProvider: React.FC<{ children: React.ReactNode }> = ({ children
 };
 
 export const useTour = () => useContext(TourContext);
+
+interface TourAnchorProps extends ViewProps {
+  tourId: string;
+  children: React.ReactNode;
+}
+
+/**
+ * Wraps a real UI target with `collapsable={false}` so the spotlight overlay
+ * measures exact window coordinates reliably on both Android and Web.
+ */
+export function TourAnchor({ tourId, children, style, ...rest }: TourAnchorProps) {
+  const { registerTarget, notifyLayout } = useTour();
+  const viewRef = useRef<View | null>(null);
+
+  useEffect(() => {
+    const measure: MeasureFn = () =>
+      new Promise((resolve) => {
+        const node = viewRef.current as any;
+        if (!node) {
+          resolve(null);
+          return;
+        }
+        if (Platform.OS === 'web' && typeof node.getBoundingClientRect === 'function') {
+          const r = node.getBoundingClientRect();
+          if (r && r.width > 0 && r.height > 0) {
+            resolve({ top: r.top, left: r.left, width: r.width, height: r.height });
+          } else {
+            resolve(null);
+          }
+          return;
+        }
+        if (typeof node.measureInWindow === 'function') {
+          node.measureInWindow((x: number, y: number, width: number, height: number) => {
+            if (typeof width === 'number' && width > 0 && typeof height === 'number' && height > 0) {
+              resolve({ top: y, left: x, width, height });
+            } else {
+              resolve(null);
+            }
+          });
+          return;
+        }
+        resolve(null);
+      });
+
+    return registerTarget(tourId, measure);
+  }, [tourId, registerTarget]);
+
+  return (
+    <View
+      ref={viewRef}
+      collapsable={false}
+      onLayout={notifyLayout}
+      style={style}
+      {...rest}
+    >
+      {children}
+    </View>
+  );
+}

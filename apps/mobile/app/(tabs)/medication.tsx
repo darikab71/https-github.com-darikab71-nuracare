@@ -14,6 +14,7 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { useTheme } from '../../src/context/ThemeContext';
+import { TourAnchor } from '../../src/context/TourContext';
 import {
   Pill,
   CheckCircle2,
@@ -167,7 +168,7 @@ export default function MedicationScreen() {
       </View>
 
       {/* Sub navigation segmented buttons */}
-      <View style={[styles.segmentedControl, { backgroundColor: theme.surfaceElevated, borderColor: theme.borderSubtle }]}>
+      <TourAnchor tourId="medication" style={[styles.segmentedControl, { backgroundColor: theme.surfaceElevated, borderColor: theme.borderSubtle }]}>
         <TouchableOpacity
           style={[styles.segmentBtn, activeTab === 'today' && [styles.segmentBtnActive, { backgroundColor: theme.surface }]]}
           onPress={() => setActiveTab('today')}
@@ -186,7 +187,7 @@ export default function MedicationScreen() {
             Cabinet ({allMeds.length})
           </Text>
         </TouchableOpacity>
-      </View>
+      </TourAnchor>
 
       <ScrollView style={styles.content} contentContainerStyle={{ paddingBottom: Math.max(insets.bottom, 16) + 95 }}>
         {/* Adherence Score Summary Card */}

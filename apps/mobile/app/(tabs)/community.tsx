@@ -43,6 +43,7 @@ import {
 
 import CommunityNavBar from '../../src/components/community/CommunityNavBar';
 import { useTheme } from '../../src/context/ThemeContext';
+import { TourAnchor } from '../../src/context/TourContext';
 import { useAuth } from '../../src/context/AuthContext';
 import { useAuthStore } from '../../src/store';
 import { useCommunityRealtime } from '../../src/hooks/useCommunityRealtime';
@@ -413,12 +414,14 @@ export default function CommunityCenterScreen() {
       </View>
 
       {/* Top 4-Tab Navigation Bar (Discovery | Challenges | Community | Inbox) */}
-      <CommunityNavBar
-        activeTab={activeTab}
-        onSelectTab={setActiveTab}
-        unreadCount={totalUnreadCount}
-        hasActiveChallenge={hasActiveChallenges}
-      />
+      <TourAnchor tourId="community">
+        <CommunityNavBar
+          activeTab={activeTab}
+          onSelectTab={setActiveTab}
+          unreadCount={totalUnreadCount}
+          hasActiveChallenge={hasActiveChallenges}
+        />
+      </TourAnchor>
 
       {/* Main Hub Content Area */}
       <View style={styles.hubContent}>

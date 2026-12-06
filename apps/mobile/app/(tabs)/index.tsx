@@ -49,6 +49,7 @@ import CompanionAvatar3D from '../../src/components/avatar/CompanionAvatar3D';
 import AvatarLocomotionOverlay from '../../src/components/avatar/AvatarLocomotionOverlay';
 import VoiceCallSimulationModal from '../../src/components/chat/VoiceCallSimulationModal';
 import { useTheme } from '../../src/context/ThemeContext';
+import { TourAnchor } from '../../src/context/TourContext';
 
 /**
  * Compact circular info teller component for Wellness & Burnout
@@ -315,7 +316,7 @@ export default function AdaptiveHomeScreen() {
         </View>
 
         {/* 2. WIDE OPEN 3D ANIMATION BALANCE SPACE (No card, pure wide open canvas) */}
-        <View style={styles.stage3DWideSpace}>
+        <TourAnchor tourId="home" style={styles.stage3DWideSpace}>
           {isDark && (
             <View
               style={{
@@ -364,7 +365,7 @@ export default function AdaptiveHomeScreen() {
               subColor={theme.textSecondary}
             />
           </View>
-        </View>
+        </TourAnchor>
 
         {/* 3. UNDER THE ANIMATION: CHAT WITH NURA OR CALL HER */}
         <View style={styles.actionRow}>

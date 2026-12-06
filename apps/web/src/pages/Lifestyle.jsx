@@ -257,7 +257,7 @@ export default function LifestyleCoach({ profile, t = (k)=>k }) {
 
   return (
     <div className="page active">
-      <div className="page-header">
+      <div data-tour="tour-lifestyle" className="page-header">
         <div>
           <h1 className="page-title">Lifestyle & Wellbeing Hub</h1>
           <p className="page-subtitle">Metabolic nutrition, athletic fitness, holistic wellbeing, and circadian habits</p>

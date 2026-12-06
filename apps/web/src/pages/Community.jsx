@@ -342,7 +342,7 @@ export default function CommunityPage({ profile }) {
   return (
     <div className="page active" style={{ maxWidth: 1040, margin: '0 auto', paddingBottom: 60 }}>
       {/* Header */}
-      <div className="page-header" style={{ marginBottom: 20 }}>
+      <div data-tour="tour-community" className="page-header" style={{ marginBottom: 20 }}>
         <div>
           <h1 className="page-title" style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
             <Icons.Users size={28} color="var(--green)" /> Community Sanctuary

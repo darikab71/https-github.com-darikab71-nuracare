@@ -110,7 +110,7 @@ function CheckinPage({ profile }) {
         </div>
       </div>
 
-      <div className="discovery-tabs">
+      <div data-tour="tour-checkin" className="discovery-tabs">
         {['today', 'week', 'month', 'year'].map(t => (
           <button key={t} className={`disc-tab ${tab === t ? 'active' : ''}`} onClick={() => setTab(t)}>
             {t === 'today' ? 'Today' : `This ${t.charAt(0).toUpperCase() + t.slice(1)}`}

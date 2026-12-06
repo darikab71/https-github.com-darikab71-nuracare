@@ -733,7 +733,7 @@ Only include the JSON once — after you know symptom + duration + severity.${ch
             </div>
           )}
 
-          <div className="chat-input-area">
+          <div data-tour="tour-chat" className="chat-input-area">
             {showQuickStart && !messages.some(m => m.role === 'user') && (
               <div className="chat-options">
                 {quickOptions.map(opt => (

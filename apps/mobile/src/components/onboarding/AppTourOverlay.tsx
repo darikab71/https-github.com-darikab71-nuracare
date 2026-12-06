@@ -1,4 +1,4 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useRef, useState, useCallback } from 'react';
 import {
   View,
   Text,
@@ -7,6 +7,8 @@ import {
   Animated,
   Easing,
   Platform,
+  AccessibilityInfo,
+  useWindowDimensions,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
@@ -17,14 +19,12 @@ import {
   Heart,
   Users,
   Sun,
-  Award,
+  CheckCircle2,
   ArrowRight,
   ArrowLeft,
-  Play,
-  Pause,
   X,
 } from 'lucide-react-native';
-import { useTour, TOUR_AUTO_INTERVAL_MS } from '../../context/TourContext';
+import { useTour, TourTargetRect } from '../../context/TourContext';
 import { useTheme } from '../../context/ThemeContext';
 
 const STEP_ICON_MAP: Record<string, any> = {
@@ -35,236 +35,402 @@ const STEP_ICON_MAP: Record<string, any> = {
   medication: Pill,
   lifestyle: Heart,
   community: Users,
-  finish: Award,
+  finish: CheckCircle2,
 };
 
-interface TourCardBodyProps {
-  compact?: boolean;
-}
+const BACKDROP_BG = 'rgba(15, 23, 42, 0.56)';
+const SPOTLIGHT_PAD = 8;
 
-export function TourCardBody({ compact = false }: TourCardBodyProps) {
+export default function AppTourOverlay() {
   const {
+    tourActive,
     stepIndex,
     totalSteps,
     currentStep,
-    autoPlay,
+    layoutTick,
     nextStep,
     prevStep,
     skipTour,
-    toggleAutoPlay,
+    measureTarget,
   } = useTour();
-  const { theme, isDark } = useTheme();
+  const { theme } = useTheme();
+  const insets = useSafeAreaInsets();
+  const { width: vw, height: vh } = useWindowDimensions();
 
-  const bounceAnim = useRef(new Animated.Value(0)).current;
-  const cardPopAnim = useRef(new Animated.Value(0.92)).current;
-  const progressAnim = useRef(new Animated.Value(0)).current;
+  const [rendered, setRendered] = useState(false);
+  const [targetRect, setTargetRect] = useState<TourTargetRect | null>(null);
+  const [cardHeight, setCardHeight] = useState(215);
+  const [reduceMotion, setReduceMotion] = useState(false);
+
+  const fadeAnim = useRef(new Animated.Value(0)).current;
+  const cardScaleAnim = useRef(new Animated.Value(0.96)).current;
+  const contentFadeAnim = useRef(new Animated.Value(1)).current;
+
+  const spotTopAnim = useRef(new Animated.Value(120)).current;
+  const spotLeftAnim = useRef(new Animated.Value(24)).current;
+  const spotWidthAnim = useRef(new Animated.Value(260)).current;
+  const spotHeightAnim = useRef(new Animated.Value(140)).current;
+  const hasSpotInitialized = useRef(false);
 
   useEffect(() => {
-    const loop = Animated.loop(
-      Animated.sequence([
-        Animated.timing(bounceAnim, {
-          toValue: -5,
-          duration: 750,
-          easing: Easing.inOut(Easing.quad),
-          useNativeDriver: Platform.OS !== 'web',
+    AccessibilityInfo.isReduceMotionEnabled()
+      .then((enabled) => setReduceMotion(Boolean(enabled)))
+      .catch(() => {});
+    const sub = AccessibilityInfo.addEventListener?.('reduceMotionChanged', (enabled) => {
+      setReduceMotion(Boolean(enabled));
+    });
+    return () => {
+      sub?.remove?.();
+    };
+  }, []);
+
+  // Coordinated open & close fade/scale animation
+  useEffect(() => {
+    if (tourActive) {
+      setRendered(true);
+      const dur = reduceMotion ? 0 : 280;
+      Animated.parallel([
+        Animated.timing(fadeAnim, {
+          toValue: 1,
+          duration: dur,
+          easing: Easing.out(Easing.cubic),
+          useNativeDriver: false,
         }),
-        Animated.timing(bounceAnim, {
+        Animated.timing(cardScaleAnim, {
+          toValue: 1,
+          duration: dur,
+          easing: Easing.out(Easing.cubic),
+          useNativeDriver: false,
+        }),
+      ]).start();
+    } else if (rendered) {
+      hasSpotInitialized.current = false;
+      const dur = reduceMotion ? 0 : 220;
+      Animated.parallel([
+        Animated.timing(fadeAnim, {
           toValue: 0,
-          duration: 750,
-          easing: Easing.inOut(Easing.quad),
-          useNativeDriver: Platform.OS !== 'web',
+          duration: dur,
+          easing: Easing.in(Easing.cubic),
+          useNativeDriver: false,
         }),
-      ])
-    );
-    loop.start();
-    return () => loop.stop();
-  }, [bounceAnim]);
+        Animated.timing(cardScaleAnim, {
+          toValue: reduceMotion ? 1 : 0.96,
+          duration: dur,
+          easing: Easing.in(Easing.cubic),
+          useNativeDriver: false,
+        }),
+      ]).start(({ finished }) => {
+        if (finished) {
+          setRendered(false);
+          setTargetRect(null);
+        }
+      });
+    }
+  }, [tourActive, rendered, reduceMotion, fadeAnim, cardScaleAnim]);
+
+  // Measure target rect and smoothly glide spotlight cutout
+  const syncMeasurement = useCallback(async () => {
+    if (!tourActive) return;
+    if (!currentStep?.targetId) {
+      setTargetRect(null);
+      return;
+    }
+
+    const raw = await measureTarget(currentStep.targetId);
+    if (!raw) {
+      setTargetRect(null);
+      return;
+    }
+
+    const top = Math.max(4, raw.top - SPOTLIGHT_PAD);
+    const left = Math.max(4, raw.left - SPOTLIGHT_PAD);
+    const width = Math.min(raw.width + SPOTLIGHT_PAD * 2, Math.max(24, vw - left - 4));
+    const height = Math.min(raw.height + SPOTLIGHT_PAD * 2, Math.max(24, vh - top - 4));
+    const padded: TourTargetRect = { top, left, width, height };
+    setTargetRect(padded);
+
+    const dur = reduceMotion || !hasSpotInitialized.current ? 0 : 320;
+    hasSpotInitialized.current = true;
+    Animated.parallel([
+      Animated.timing(spotTopAnim, {
+        toValue: padded.top,
+        duration: dur,
+        easing: Easing.out(Easing.cubic),
+        useNativeDriver: false,
+      }),
+      Animated.timing(spotLeftAnim, {
+        toValue: padded.left,
+        duration: dur,
+        easing: Easing.out(Easing.cubic),
+        useNativeDriver: false,
+      }),
+      Animated.timing(spotWidthAnim, {
+        toValue: padded.width,
+        duration: dur,
+        easing: Easing.out(Easing.cubic),
+        useNativeDriver: false,
+      }),
+      Animated.timing(spotHeightAnim, {
+        toValue: padded.height,
+        duration: dur,
+        easing: Easing.out(Easing.cubic),
+        useNativeDriver: false,
+      }),
+    ]).start();
+  }, [
+    tourActive,
+    currentStep,
+    measureTarget,
+    vw,
+    vh,
+    reduceMotion,
+    spotTopAnim,
+    spotLeftAnim,
+    spotWidthAnim,
+    spotHeightAnim,
+  ]);
 
   useEffect(() => {
-    cardPopAnim.setValue(0.92);
-    Animated.spring(cardPopAnim, {
-      toValue: 1,
-      friction: 6,
-      tension: 65,
-      useNativeDriver: Platform.OS !== 'web',
-    }).start();
-  }, [stepIndex, cardPopAnim]);
+    if (!tourActive) return;
+    let cancelled = false;
+    let attempts = 0;
 
+    const run = async () => {
+      if (cancelled) return;
+      await syncMeasurement();
+      attempts += 1;
+      if (!cancelled && attempts < 6 && currentStep?.targetId) {
+        requestAnimationFrame(run);
+      }
+    };
+
+    const raf = requestAnimationFrame(run);
+    return () => {
+      cancelled = true;
+      cancelAnimationFrame(raf);
+    };
+  }, [tourActive, stepIndex, layoutTick, vw, vh, syncMeasurement, currentStep?.targetId]);
+
+  // Subtle crossfade of step text when advancing
   useEffect(() => {
-    progressAnim.stopAnimation();
-    progressAnim.setValue(0);
-    if (!autoPlay || stepIndex >= totalSteps - 1) return;
-    Animated.timing(progressAnim, {
+    if (!tourActive || reduceMotion) return;
+    contentFadeAnim.setValue(0.35);
+    Animated.timing(contentFadeAnim, {
       toValue: 1,
-      duration: TOUR_AUTO_INTERVAL_MS,
-      easing: Easing.linear,
+      duration: 240,
+      easing: Easing.out(Easing.cubic),
       useNativeDriver: false,
     }).start();
-  }, [stepIndex, autoPlay, totalSteps, progressAnim]);
+  }, [stepIndex, tourActive, reduceMotion, contentFadeAnim]);
+
+  // Escape & arrow keyboard support on web
+  useEffect(() => {
+    if (!tourActive || Platform.OS !== 'web' || typeof window === 'undefined') return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        skipTour();
+      } else if (e.key === 'ArrowRight') {
+        nextStep();
+      } else if (e.key === 'ArrowLeft' && stepIndex > 0) {
+        prevStep();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [tourActive, stepIndex, skipTour, nextStep, prevStep]);
+
+  if (!rendered) return null;
 
   const IconComp = STEP_ICON_MAP[currentStep.id] || Sparkles;
   const isLast = stepIndex >= totalSteps - 1;
-  const progressWidth = progressAnim.interpolate({
-    inputRange: [0, 1],
-    outputRange: ['0%', '100%'],
-  });
+  const isCompletion = Boolean(currentStep.isCompletion);
+  const progressPct = `${((stepIndex + 1) / totalSteps) * 100}%`;
+
+  // Adaptive non-overlapping placement (bottom by default; top if target occupies bottom; center on completion)
+  const targetNearBottom = Boolean(
+    targetRect && targetRect.top + targetRect.height > vh - cardHeight - Math.max(insets.bottom, 16) - 32
+  );
+
+  const dockStyle = isCompletion
+    ? { justifyContent: 'center' as const, paddingVertical: 20 }
+    : targetNearBottom
+      ? { justifyContent: 'flex-start' as const, paddingTop: Math.max(insets.top, 14) + 12 }
+      : { justifyContent: 'flex-end' as const, paddingBottom: Math.max(insets.bottom, 14) + 12 };
 
   return (
     <Animated.View
-      style={[
-        styles.card,
-        compact && styles.cardCompact,
-        {
-          backgroundColor: theme.surfaceModal,
-          borderColor: currentStep.accentColor,
-          transform: [{ scale: cardPopAnim }],
-        },
-      ]}
+      pointerEvents="auto"
+      accessibilityViewIsModal={true}
+      style={[styles.overlayRoot, { opacity: fadeAnim }]}
     >
-      {/* Animated Countdown Bar */}
-      {autoPlay && !isLast && (
-        <View style={[styles.autoBarTrack, { backgroundColor: theme.borderSubtle }]}>
+      {/* Translucent Backdrop with Smooth 4-Rect Spotlight Cutout */}
+      {targetRect ? (
+        <View pointerEvents="auto" style={styles.backdropContainer}>
+          {/* Top scrim */}
           <Animated.View
             style={[
-              styles.autoBarFill,
-              { backgroundColor: currentStep.accentColor, width: progressWidth },
+              styles.scrimPiece,
+              { top: 0, left: 0, right: 0, height: spotTopAnim },
+            ]}
+          />
+          {/* Left scrim */}
+          <Animated.View
+            style={[
+              styles.scrimPiece,
+              {
+                top: spotTopAnim,
+                left: 0,
+                width: spotLeftAnim,
+                height: spotHeightAnim,
+              },
+            ]}
+          />
+          {/* Right scrim */}
+          <Animated.View
+            style={[
+              styles.scrimPiece,
+              {
+                top: spotTopAnim,
+                left: Animated.add(spotLeftAnim, spotWidthAnim),
+                right: 0,
+                height: spotHeightAnim,
+              },
+            ]}
+          />
+          {/* Bottom scrim */}
+          <Animated.View
+            style={[
+              styles.scrimPiece,
+              {
+                top: Animated.add(spotTopAnim, spotHeightAnim),
+                left: 0,
+                right: 0,
+                bottom: 0,
+              },
+            ]}
+          />
+          {/* Subtle glowing spotlight ring */}
+          <Animated.View
+            pointerEvents="none"
+            style={[
+              styles.spotlightRing,
+              {
+                top: spotTopAnim,
+                left: spotLeftAnim,
+                width: spotWidthAnim,
+                height: spotHeightAnim,
+                borderColor: theme.accent,
+              },
             ]}
           />
         </View>
+      ) : (
+        <View style={[styles.fullDimBackdrop, { backgroundColor: BACKDROP_BG }]} />
       )}
 
-      {/* Header Row: Mascot + Step Pill + Skip */}
-      <View style={styles.headerRow}>
-        <View style={styles.headerLeft}>
-          <Animated.View
-            style={[
-              styles.mascotCircle,
-              {
-                backgroundColor: currentStep.accentColor + '22',
-                borderColor: currentStep.accentColor,
-                transform: [{ translateY: bounceAnim }],
-              },
-            ]}
-          >
-            <IconComp size={18} color={currentStep.accentColor} />
-          </Animated.View>
-          <View style={{ flex: 1 }}>
-            <Text style={[styles.stepMeta, { color: currentStep.accentColor }]}>
-              TOUR {stepIndex + 1} OF {totalSteps} • {currentStep.sectionLabel.toUpperCase()}
-            </Text>
-            <Text style={[styles.title, { color: theme.textPrimary }]} numberOfLines={2}>
-              {currentStep.title}
-            </Text>
-          </View>
-        </View>
-
-        <TouchableOpacity
-          onPress={skipTour}
-          style={[styles.skipBtn, { backgroundColor: theme.surfaceElevated, borderColor: theme.borderSubtle }]}
-          activeOpacity={0.75}
-          accessibilityLabel="Skip Interactive Tour"
-        >
-          <Text style={[styles.skipText, { color: theme.textSecondary }]}>Skip</Text>
-          <X size={13} color={theme.textSecondary} />
-        </TouchableOpacity>
-      </View>
-
-      {/* Fun Description */}
-      <Text style={[styles.desc, { color: theme.textSecondary }]}>{currentStep.description}</Text>
-
-      {/* Tip Pill */}
-      {!compact && (
-        <View
+      {/* Adaptive Card Container */}
+      <View pointerEvents="box-none" style={[styles.cardPositionWrap, dockStyle]}>
+        <Animated.View
+          onLayout={(e) => {
+            const h = e.nativeEvent.layout.height;
+            if (h > 0 && Math.abs(h - cardHeight) > 4) setCardHeight(h);
+          }}
           style={[
-            styles.tipBox,
+            styles.card,
             {
-              backgroundColor: isDark ? theme.surfaceElevated : '#f0fdf4',
-              borderColor: currentStep.accentColor + '40',
+              backgroundColor: theme.surfaceModal,
+              borderColor: theme.border,
+              transform: [{ scale: cardScaleAnim }],
             },
           ]}
         >
-          <Sparkles size={13} color={currentStep.accentColor} />
-          <Text style={[styles.tipText, { color: theme.textPrimary }]}>{currentStep.funFact}</Text>
-        </View>
-      )}
+          {/* Thin top progress track */}
+          <View style={[styles.progressTrack, { backgroundColor: theme.borderSubtle }]}>
+            <View style={[styles.progressFill, { backgroundColor: theme.accent, width: progressPct as any }]} />
+          </View>
 
-      {/* Progress Dots */}
-      <View style={styles.dotsRow}>
-        {Array.from({ length: totalSteps }).map((_, i) => (
-          <View
-            key={i}
-            style={[
-              styles.dot,
-              {
-                width: i === stepIndex ? 18 : 6,
-                backgroundColor: i === stepIndex ? currentStep.accentColor : theme.border,
-              },
-            ]}
-          />
-        ))}
-      </View>
+          <Animated.View style={{ opacity: contentFadeAnim }}>
+            <View style={styles.headerRow}>
+              <View style={styles.headerLeft}>
+                <View
+                  style={[
+                    styles.iconBox,
+                    { backgroundColor: theme.accentGlow, borderColor: theme.accent + '40' },
+                  ]}
+                >
+                  <IconComp size={18} color={theme.accent} />
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Text style={[styles.stepMeta, { color: theme.textSecondary }]}>
+                    {stepIndex + 1} of {totalSteps} · {currentStep.sectionLabel}
+                  </Text>
+                  <Text style={[styles.title, { color: theme.textPrimary }]} numberOfLines={2}>
+                    {currentStep.title}
+                  </Text>
+                </View>
+              </View>
 
-      {/* Action Buttons */}
-      <View style={styles.actionsRow}>
-        <TouchableOpacity
-          onPress={toggleAutoPlay}
-          style={[styles.autoBtn, { backgroundColor: theme.surfaceElevated, borderColor: theme.borderSubtle }]}
-          activeOpacity={0.8}
-        >
-          {autoPlay ? (
-            <Pause size={13} color={theme.accent} />
-          ) : (
-            <Play size={13} color={theme.accent} />
-          )}
-          <Text style={[styles.autoBtnText, { color: theme.textPrimary }]}>
-            {autoPlay ? 'Auto ON' : 'Paused'}
-          </Text>
-        </TouchableOpacity>
+              <TouchableOpacity
+                onPress={skipTour}
+                hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                style={styles.closeBtn}
+                accessibilityRole="button"
+                accessibilityLabel="Close product tour"
+              >
+                <X size={17} color={theme.textSecondary} />
+              </TouchableOpacity>
+            </View>
 
-        <View style={styles.navBtns}>
-          {stepIndex > 0 && (
+            <Text style={[styles.desc, { color: theme.textSecondary }]}>
+              {currentStep.description}
+            </Text>
+          </Animated.View>
+
+          {/* Footer Controls */}
+          <View style={[styles.footerRow, { borderTopColor: theme.borderSubtle }]}>
             <TouchableOpacity
-              onPress={prevStep}
-              style={[styles.backBtn, { backgroundColor: theme.surfaceElevated, borderColor: theme.borderSubtle }]}
-              activeOpacity={0.8}
+              onPress={skipTour}
+              activeOpacity={0.75}
+              accessibilityRole="button"
+              accessibilityLabel="Skip tour"
+              style={styles.skipBtn}
             >
-              <ArrowLeft size={15} color={theme.textPrimary} />
-              <Text style={[styles.backBtnText, { color: theme.textPrimary }]}>Back</Text>
+              <Text style={[styles.skipText, { color: theme.textSecondary }]}>Skip tour</Text>
             </TouchableOpacity>
-          )}
 
-          <TouchableOpacity
-            onPress={nextStep}
-            style={[styles.nextBtn, { backgroundColor: currentStep.accentColor }]}
-            activeOpacity={0.85}
-          >
-            <Text style={styles.nextBtnText}>{isLast ? "Let's Go!" : 'Next'}</Text>
-            <ArrowRight size={15} color="#ffffff" />
-          </TouchableOpacity>
-        </View>
+            <View style={styles.navGroup}>
+              {stepIndex > 0 && (
+                <TouchableOpacity
+                  onPress={prevStep}
+                  activeOpacity={0.8}
+                  accessibilityRole="button"
+                  accessibilityLabel="Previous step"
+                  style={[
+                    styles.backBtn,
+                    { backgroundColor: theme.surfaceElevated, borderColor: theme.border },
+                  ]}
+                >
+                  <ArrowLeft size={15} color={theme.textPrimary} />
+                  <Text style={[styles.backBtnText, { color: theme.textPrimary }]}>Back</Text>
+                </TouchableOpacity>
+              )}
+
+              <TouchableOpacity
+                onPress={nextStep}
+                activeOpacity={0.85}
+                accessibilityRole="button"
+                accessibilityLabel={isLast ? 'Finish tour' : 'Continue to next step'}
+                style={[styles.nextBtn, { backgroundColor: theme.accent }]}
+              >
+                <Text style={styles.nextBtnText}>{isLast ? 'Done' : 'Continue'}</Text>
+                {!isLast && <ArrowRight size={15} color="#ffffff" />}
+              </TouchableOpacity>
+            </View>
+          </View>
+        </Animated.View>
       </View>
     </Animated.View>
-  );
-}
-
-export default function AppTourOverlay() {
-  const { tourActive, currentStep } = useTour();
-  const insets = useSafeAreaInsets();
-
-  // When Theme modal is open on Step 2, ThemeSelectorModal renders TourCardBody directly inside the modal
-  if (!tourActive || currentStep?.opensThemeModal) {
-    return null;
-  }
-
-  return (
-    <View pointerEvents="box-none" style={styles.overlayRoot}>
-      <View
-        pointerEvents="box-none"
-        style={[styles.dockWrap, { paddingBottom: Math.max(insets.bottom, 12) + 6 }]}
-      >
-        <TourCardBody />
-      </View>
-    </View>
   );
 }
 
@@ -275,41 +441,62 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     bottom: 0,
-    justifyContent: 'flex-end',
     zIndex: 99999,
     elevation: 99999,
   },
-  dockWrap: {
-    paddingHorizontal: 14,
-    width: '100%',
-    alignItems: 'center',
-  },
-  card: {
-    width: '100%',
-    maxWidth: 460,
-    borderRadius: 20,
-    borderWidth: 1.5,
-    padding: 14,
-    shadowColor: '#000000',
-    shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.25,
-    shadowRadius: 16,
-    elevation: 12,
-    overflow: 'hidden',
-  },
-  cardCompact: {
-    padding: 12,
-    marginBottom: 8,
-    borderRadius: 16,
-  },
-  autoBarTrack: {
+  backdropContainer: {
     position: 'absolute',
     top: 0,
     left: 0,
     right: 0,
-    height: 3.5,
+    bottom: 0,
   },
-  autoBarFill: {
+  scrimPiece: {
+    position: 'absolute',
+    backgroundColor: BACKDROP_BG,
+  },
+  fullDimBackdrop: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+  },
+  spotlightRing: {
+    position: 'absolute',
+    borderRadius: 14,
+    borderWidth: 2,
+    backgroundColor: 'transparent',
+    shadowColor: '#22c55e',
+    shadowOffset: { width: 0, height: 0 },
+    shadowOpacity: 0.35,
+    shadowRadius: 10,
+  },
+  cardPositionWrap: {
+    flex: 1,
+    paddingHorizontal: 14,
+    alignItems: 'center',
+  },
+  card: {
+    width: '100%',
+    maxWidth: 440,
+    borderRadius: 16,
+    borderWidth: 1,
+    padding: 18,
+    shadowColor: '#0f172a',
+    shadowOffset: { width: 0, height: 12 },
+    shadowOpacity: 0.24,
+    shadowRadius: 24,
+    elevation: 14,
+  },
+  progressTrack: {
+    height: 3,
+    width: '100%',
+    borderRadius: 2,
+    overflow: 'hidden',
+    marginBottom: 14,
+  },
+  progressFill: {
     height: '100%',
   },
   headerRow: {
@@ -317,7 +504,6 @@ const styles = StyleSheet.create({
     alignItems: 'flex-start',
     justifyContent: 'space-between',
     gap: 10,
-    marginTop: 2,
   },
   headerLeft: {
     flex: 1,
@@ -325,89 +511,51 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 10,
   },
-  mascotCircle: {
-    width: 38,
-    height: 38,
-    borderRadius: 19,
-    borderWidth: 1.5,
+  iconBox: {
+    width: 36,
+    height: 36,
+    borderRadius: 10,
+    borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
   },
   stepMeta: {
-    fontSize: 10.5,
-    fontWeight: '800',
-    letterSpacing: 0.5,
-  },
-  title: {
-    fontSize: 15.5,
-    fontWeight: '800',
-    marginTop: 1,
-  },
-  skipBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    borderRadius: 12,
-    borderWidth: 1,
-  },
-  skipText: {
-    fontSize: 12,
-    fontWeight: '700',
-  },
-  desc: {
-    fontSize: 13,
-    lineHeight: 18.5,
-    marginTop: 8,
-  },
-  tipBox: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    paddingHorizontal: 10,
-    paddingVertical: 7,
-    borderRadius: 10,
-    borderWidth: 1,
-    marginTop: 8,
-  },
-  tipText: {
-    flex: 1,
     fontSize: 11.5,
     fontWeight: '600',
   },
-  dotsRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 5,
+  title: {
+    fontSize: 16,
+    fontWeight: '700',
+    marginTop: 2,
+    lineHeight: 21,
+  },
+  closeBtn: {
+    padding: 4,
+    borderRadius: 8,
+  },
+  desc: {
+    fontSize: 13.5,
+    lineHeight: 20,
     marginTop: 10,
-    marginBottom: 10,
+    marginBottom: 16,
   },
-  dot: {
-    height: 6,
-    borderRadius: 3,
-  },
-  actionsRow: {
+  footerRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    gap: 8,
+    paddingTop: 12,
+    borderTopWidth: 1,
+    gap: 10,
   },
-  autoBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-    paddingHorizontal: 10,
-    paddingVertical: 8,
-    borderRadius: 10,
-    borderWidth: 1,
+  skipBtn: {
+    paddingVertical: 6,
+    paddingHorizontal: 2,
   },
-  autoBtnText: {
-    fontSize: 11.5,
-    fontWeight: '700',
+  skipText: {
+    fontSize: 13,
+    fontWeight: '600',
   },
-  navBtns: {
+  navGroup: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
@@ -415,15 +563,15 @@ const styles = StyleSheet.create({
   backBtn: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 4,
+    gap: 5,
     paddingHorizontal: 12,
     paddingVertical: 8,
     borderRadius: 10,
     borderWidth: 1,
   },
   backBtnText: {
-    fontSize: 12.5,
-    fontWeight: '700',
+    fontSize: 13,
+    fontWeight: '600',
   },
   nextBtn: {
     flexDirection: 'row',
@@ -435,7 +583,7 @@ const styles = StyleSheet.create({
   },
   nextBtnText: {
     color: '#ffffff',
-    fontSize: 12.5,
-    fontWeight: '800',
+    fontSize: 13,
+    fontWeight: '600',
   },
 });

@@ -32,6 +32,7 @@ import {
   Users,
 } from 'lucide-react-native';
 import { useTheme } from '../../src/context/ThemeContext';
+import { TourAnchor } from '../../src/context/TourContext';
 import { useProfile } from '../../src/context/ProfileContext';
 import { TSOM_TYPES } from '../../src/lib/ethiopianCalendar';
 
@@ -253,11 +254,13 @@ export default function LifestyleScreen() {
   return (
     <View style={[styles.outerContainer, { backgroundColor: theme.background }]}>
       {/* 1. Header with 7-Day Date Strip */}
-      <LifestyleHeader
-        selectedDate={selectedDate}
-        onSelectDate={setSelectedDate}
-        onOpenQuickActions={handleLogWater}
-      />
+      <TourAnchor tourId="lifestyle">
+        <LifestyleHeader
+          selectedDate={selectedDate}
+          onSelectDate={setSelectedDate}
+          onOpenQuickActions={handleLogWater}
+        />
+      </TourAnchor>
 
       <ScrollView
         style={styles.scrollContainer}

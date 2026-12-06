@@ -466,6 +466,7 @@ export default function CompanionAvatar3D({ profile, onOpenChat }) {
 
   return (
     <div
+      data-tour="tour-avatar"
       style={{
         background: 'var(--white)',
         border: '1px solid var(--border)',

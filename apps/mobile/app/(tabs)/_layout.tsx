@@ -5,6 +5,7 @@ import { Home, CalendarCheck, Pill, Heart, Users, MessageCircle, User } from 'lu
 import { useProfile } from '../../src/context/ProfileContext';
 import { useTheme } from '../../src/context/ThemeContext';
 import ThemeToggleButton from '../../src/components/theme/ThemeToggleButton';
+import { TourAnchor } from '../../src/context/TourContext';
 
 export default function TabLayout() {
   const router = useRouter();
@@ -60,9 +61,9 @@ export default function TabLayout() {
           headerShown: true,
           headerTitleAlign: 'center', // Centered title on all 5 tabs
           headerLeft: () => (
-            <View style={{ paddingLeft: 16 }}>
+            <TourAnchor tourId="theme" style={{ paddingLeft: 16 }}>
               <ThemeToggleButton size={18} />
-            </View>
+            </TourAnchor>
           ),
           headerStyle: {
             backgroundColor: theme.navBackground,

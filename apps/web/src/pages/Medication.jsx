@@ -145,6 +145,7 @@ export default function MedicationPage({ profile }) {
 
       {/* Adherence Score Card */}
       <div
+        data-tour="tour-medication"
         className="dash-card"
         style={{
           display: 'flex',

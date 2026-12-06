@@ -17,6 +17,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useChatStore } from '../src/store';
 import { useProfile } from '../src/context/ProfileContext';
 import { useTheme } from '../src/context/ThemeContext';
+import { TourAnchor } from '../src/context/TourContext';
 import { SupportedLanguage, SUPPORTED_LANGUAGES } from '../src/ai/aiTypes';
 import { TRILINGUAL_PROMPTS } from '../src/ai/trilingualPrompts';
 import { classifyHealthQuery } from '../src/ai/safetyClassifier';
@@ -377,7 +378,9 @@ export default function ChatScreen() {
       )}
 
       {/* Input Area */}
-      <View
+      {/* Input Area */}
+      <TourAnchor
+        tourId="chat"
         style={[
           styles.inputArea,
           {
@@ -428,7 +431,7 @@ export default function ChatScreen() {
         >
           <Send size={18} color="#ffffff" />
         </TouchableOpacity>
-      </View>
+      </TourAnchor>
 
       {/* Microphone Permission Explanation Modal */}
       <PermissionExplanationModal

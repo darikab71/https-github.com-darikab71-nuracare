@@ -893,7 +893,7 @@ export default function App() {
         setActivePage={setActivePage}
         setSidebarOpen={setSidebarOpen}
       />
-      <div className={`sidebar-overlay ${sidebarOpen ? 'open' : ''}`} onClick={() => setSidebarOpen(false)}></div>
+      <div className={`sidebar-overlay ${sidebarOpen && !tourOpen ? 'open' : ''}`} onClick={() => setSidebarOpen(false)}></div>
       <aside className={`sidebar ${sidebarOpen ? 'open' : ''}`}>
         <div className="sidebar-logo">
           <Icons.Leaf className="logo-icon-sm" color="var(--green)" />
@@ -938,7 +938,7 @@ export default function App() {
               <span className="nav-label">{t("new_session")}</span>
             </a>
           </div>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginBottom: 10 }}>
+          <div data-tour="tour-theme" style={{ display: 'flex', flexDirection: 'column', gap: 8, marginBottom: 10 }}>
             <select value={lang} onChange={(e) => setLang(e.target.value)} style={{ width: '100%', padding: '8px', borderRadius: '10px', border: '1px solid var(--border)', background: 'var(--bg)', color: 'var(--text)', fontFamily: 'var(--font)', outline: 'none' }}>
               <option value="en">English</option>
               <option value="am">አማርኛ</option>
