@@ -17,7 +17,7 @@ import Svg, {
   Circle,
   G,
 } from 'react-native-svg';
-import { WATER_STREAM_WAV_BASE64 } from './waterStreamAudio';
+import { CALM_SOUNDSCAPE_HTML } from './waterStreamAudio';
 
 let AmbientWebView: any = null;
 if (Platform.OS !== 'web') {
@@ -29,59 +29,7 @@ if (Platform.OS !== 'web') {
   }
 }
 
-const CALM_WATER_WAV_HTML = `<!DOCTYPE html>
-<html>
-<head><meta name="viewport" content="width=device-width,initial-scale=1"/></head>
-<body style="margin:0;background:transparent;">
-<audio id="waterAudio" autoplay loop playsinline src="data:audio/wav;base64,${WATER_STREAM_WAV_BASE64}"></audio>
-<script>
-(function() {
-  const b64 = "${WATER_STREAM_WAV_BASE64}";
-  const audioEl = document.getElementById('waterAudio');
-  if (audioEl) {
-    audioEl.volume = 0.45;
-  }
-
-  function startWebAudioLoop() {
-    try {
-      const AudioCtx = window.AudioContext || window.webkitAudioContext;
-      if (!AudioCtx) return false;
-      const ctx = new AudioCtx();
-      const raw = atob(b64);
-      const arr = new Uint8Array(raw.length);
-      for (let i = 0; i < raw.length; i++) arr[i] = raw.charCodeAt(i);
-      ctx.decodeAudioData(arr.buffer, function(audioBuf) {
-        const src = ctx.createBufferSource();
-        src.buffer = audioBuf;
-        src.loop = true;
-        const gain = ctx.createGain();
-        gain.gain.value = 0.45;
-        src.connect(gain);
-        gain.connect(ctx.destination);
-        src.start(0);
-        if (ctx.state === 'suspended') {
-          ctx.resume().catch(function() {});
-        }
-        if (audioEl) {
-          audioEl.pause();
-        }
-      }, function() {
-        if (audioEl) audioEl.play().catch(function() {});
-      });
-      return true;
-    } catch (e) {
-      if (audioEl) audioEl.play().catch(function() {});
-      return false;
-    }
-  }
-
-  if (!startWebAudioLoop() && audioEl) {
-    audioEl.play().catch(function() {});
-  }
-})();
-</script>
-</body>
-</html>`;
+const CALM_WATER_WAV_HTML = CALM_SOUNDSCAPE_HTML;
 
 const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get('window');
 
@@ -213,37 +161,138 @@ export default function FloatingNatureBackground({
 
   useEffect(() => {
     if (Platform.OS !== 'web' || typeof window === 'undefined') return;
-    try {
-      if (!webAudioRef.current) {
-        const audio = new (window as any).Audio(`data:audio/wav;base64,${WATER_STREAM_WAV_BASE64}`);
-        audio.loop = true;
-        audio.volume = 0.45;
-        webAudioRef.current = audio;
+    let ctx: any = null;
+    let chimeTimer: any = null;
+    let streamSrc: any = null;
+    let started = false;
+
+    const cleanup = () => {
+      if (chimeTimer) clearInterval(chimeTimer);
+      try { if (streamSrc) streamSrc.stop(); } catch {}
+      try { if (ctx && ctx.state !== 'closed') ctx.close(); } catch {}
+      ctx = null;
+      streamSrc = null;
+      started = false;
+    };
+
+    if (!calmWaterEnabled) {
+      cleanup();
+      return;
+    }
+
+    const initCalmWebAudio = () => {
+      if (started) {
+        if (ctx && ctx.state === 'suspended') {
+          ctx.resume().catch(() => {});
+        }
+        return;
       }
-      if (calmWaterEnabled) {
-        const tryPlay = () => {
-          if (webAudioRef.current) {
-            webAudioRef.current.play().catch(() => {});
-          }
-        };
-        tryPlay();
-        window.addEventListener('pointerdown', tryPlay, { once: true });
-        window.addEventListener('keydown', tryPlay, { once: true });
-        return () => {
-          window.removeEventListener('pointerdown', tryPlay);
-          window.removeEventListener('keydown', tryPlay);
-          if (webAudioRef.current) {
-            webAudioRef.current.pause();
-          }
-        };
-      } else {
-        webAudioRef.current.pause();
-      }
-    } catch {}
+      try {
+        const AudioCtx = (window as any).AudioContext || (window as any).webkitAudioContext;
+        if (!AudioCtx) return;
+        ctx = new AudioCtx();
+        started = true;
+
+        const master = ctx.createGain();
+        master.gain.setValueAtTime(0.001, ctx.currentTime);
+        master.gain.linearRampToValueAtTime(0.28, ctx.currentTime + 2.2);
+        master.connect(ctx.destination);
+
+        const len = ctx.sampleRate * 16;
+        const noiseBuf = ctx.createBuffer(1, len, ctx.sampleRate);
+        const out = noiseBuf.getChannelData(0);
+        let b0 = 0, b1 = 0, b2 = 0, lp1 = 0, lp2 = 0;
+        for (let i = 0; i < len; i++) {
+          const white = Math.random() * 2 - 1;
+          b0 = 0.99765 * b0 + white * 0.099046;
+          b1 = 0.963 * b1 + white * 0.2965164;
+          b2 = 0.57 * b2 + white * 1.0526913;
+          const pink = (b0 + b1 + b2 + white * 0.1848) * 0.07;
+          lp1 += 0.09 * (pink - lp1);
+          lp2 += 0.09 * (lp1 - lp2);
+          out[i] = lp2 * 1.45;
+        }
+        const fadeSamples = Math.floor(ctx.sampleRate * 1.5);
+        for (let j = 0; j < fadeSamples; j++) {
+          const ratio = j / fadeSamples;
+          const tailIdx = len - fadeSamples + j;
+          out[j] = out[j] * ratio + out[tailIdx] * (1 - ratio);
+        }
+
+        streamSrc = ctx.createBufferSource();
+        streamSrc.buffer = noiseBuf;
+        streamSrc.loop = true;
+
+        const streamFilter = ctx.createBiquadFilter();
+        streamFilter.type = 'lowpass';
+        streamFilter.frequency.value = 380;
+        streamFilter.Q.value = 0.5;
+
+        const swellLfo = ctx.createOscillator();
+        const swellDepth = ctx.createGain();
+        swellLfo.frequency.value = 0.07;
+        swellDepth.gain.value = 110;
+        swellLfo.connect(swellDepth);
+        swellDepth.connect(streamFilter.frequency);
+        swellLfo.start();
+
+        const streamGain = ctx.createGain();
+        streamGain.gain.value = 0.68;
+        streamSrc.connect(streamFilter);
+        streamFilter.connect(streamGain);
+        streamGain.connect(master);
+        streamSrc.start();
+
+        [174.61, 220.0, 261.63, 329.63].forEach((freq, idx) => {
+          const osc = ctx.createOscillator();
+          osc.type = 'sine';
+          osc.frequency.value = freq;
+          const padGain = ctx.createGain();
+          padGain.gain.value = idx === 0 ? 0.05 : 0.028;
+          const padLfo = ctx.createOscillator();
+          const padLfoGain = ctx.createGain();
+          padLfo.frequency.value = 0.045 + idx * 0.013;
+          padLfoGain.gain.value = 0.02;
+          padLfo.connect(padLfoGain);
+          padLfoGain.connect(padGain.gain);
+          osc.connect(padGain);
+          padGain.connect(master);
+          osc.start();
+          padLfo.start();
+        });
+
+        const pentatonic = [523.25, 587.33, 659.25, 440.0, 698.46];
+        let chimeIdx = 0;
+        chimeTimer = setInterval(() => {
+          try {
+            if (!ctx || ctx.state !== 'running') return;
+            const now = ctx.currentTime;
+            const osc = ctx.createOscillator();
+            const g = ctx.createGain();
+            osc.type = 'sine';
+            osc.frequency.value = pentatonic[chimeIdx % pentatonic.length];
+            chimeIdx++;
+            g.gain.setValueAtTime(0.0001, now);
+            g.gain.linearRampToValueAtTime(0.03, now + 0.35);
+            g.gain.exponentialRampToValueAtTime(0.0001, now + 4.8);
+            osc.connect(g);
+            g.connect(master);
+            osc.start(now);
+            osc.stop(now + 5.0);
+          } catch {}
+        }, 6500);
+      } catch {}
+    };
+
+    initCalmWebAudio();
+    const unlock = () => initCalmWebAudio();
+    window.addEventListener('pointerdown', unlock, { once: true });
+    window.addEventListener('keydown', unlock, { once: true });
+
     return () => {
-      if (webAudioRef.current) {
-        webAudioRef.current.pause();
-      }
+      window.removeEventListener('pointerdown', unlock);
+      window.removeEventListener('keydown', unlock);
+      cleanup();
     };
   }, [calmWaterEnabled]);
 

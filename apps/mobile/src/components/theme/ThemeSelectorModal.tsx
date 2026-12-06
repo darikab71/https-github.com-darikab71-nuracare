@@ -10,6 +10,8 @@ import {
 import { Moon, Sun, Smartphone, Sparkles, Check, X, Shield, Eye, Leaf, Droplets, Volume2 } from 'lucide-react-native';
 import { useTheme } from '../../context/ThemeContext';
 import { ThemeMode } from '../../constants/theme';
+import { useTour } from '../../context/TourContext';
+import { TourCardBody } from '../onboarding/AppTourOverlay';
 
 interface ThemeSelectorModalProps {
   visible: boolean;
@@ -103,6 +105,7 @@ export default function ThemeSelectorModal({ visible, onClose }: ThemeSelectorMo
     toggleFloatingLeaves,
     toggleCalmWater,
   } = useTheme();
+  const { tourActive, currentStep } = useTour();
 
   return (
     <Modal
@@ -148,6 +151,12 @@ export default function ThemeSelectorModal({ visible, onClose }: ThemeSelectorMo
               <X size={18} color={theme.textSecondary} />
             </TouchableOpacity>
           </View>
+
+          {tourActive && currentStep?.opensThemeModal && (
+            <View style={{ paddingHorizontal: 14, paddingTop: 10 }}>
+              <TourCardBody compact />
+            </View>
+          )}
 
           {/* Quick Controls Bar (Always Visible Without Scrolling) */}
           <View style={[styles.quickControlsBar, { borderBottomColor: theme.borderSubtle, backgroundColor: theme.surface }]}>

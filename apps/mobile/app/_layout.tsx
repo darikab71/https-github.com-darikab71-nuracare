@@ -40,6 +40,7 @@ async function checkOTAUpdate() {
 
 function InnerLayout() {
   const { theme } = useTheme();
+  const { maybeStartFirstVisitTour } = useTour();
   const { user, loading: authLoading } = useAuth();
   const { user: storeUser } = useAuthStore();
   const currentUser = user || storeUser;
@@ -113,6 +114,8 @@ function InnerLayout() {
         // Already completed onboarding: redirect out of (auth) to main tabs
         if (inAuthGroup) {
           router.replace('/(tabs)');
+        } else if (rootSegment === '(tabs)') {
+          maybeStartFirstVisitTour();
         }
       }
     }
@@ -164,6 +167,7 @@ function InnerLayout() {
         <Stack.Screen name="checkin-modal" options={{ presentation: 'modal', headerShown: false }} />
         <Stack.Screen name="subscription" options={{ presentation: 'modal', headerShown: false }} />
       </Stack>
+      <AppTourOverlay />
     </View>
   );
 }
@@ -171,6 +175,8 @@ function InnerLayout() {
 import React, { Component } from 'react';
 import FloatingNatureBackground from '../src/components/ambient/FloatingNatureBackground';
 import { ThemeProvider, useTheme } from '../src/context/ThemeContext';
+import { TourProvider, useTour } from '../src/context/TourContext';
+import AppTourOverlay from '../src/components/onboarding/AppTourOverlay';
 
 class AppErrorBoundary extends React.Component<
   { children: React.ReactNode },
@@ -229,9 +235,11 @@ export default function RootLayout() {
         <AuthProvider>
           <ProfileProvider>
             <ThemeProvider>
-              <FloatingNatureBackground showSoundToggle={false}>
-                <InnerLayout />
-              </FloatingNatureBackground>
+              <TourProvider>
+                <FloatingNatureBackground showSoundToggle={false}>
+                  <InnerLayout />
+                </FloatingNatureBackground>
+              </TourProvider>
             </ThemeProvider>
           </ProfileProvider>
         </AuthProvider>

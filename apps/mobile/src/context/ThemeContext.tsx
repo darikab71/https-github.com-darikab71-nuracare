@@ -14,10 +14,12 @@ interface ThemeContextType {
   theme: ThemeTokens;
   floatingLeavesEnabled: boolean;
   calmWaterEnabled: boolean;
+  isThemeModalOpen: boolean;
   setThemeMode: (mode: ThemeMode) => void;
   toggleTheme: () => void;
   toggleFloatingLeaves: () => void;
   toggleCalmWater: () => void;
+  setThemeModalOpen: (open: boolean) => void;
 }
 
 const ThemeContext = createContext<ThemeContextType>({
@@ -26,11 +28,13 @@ const ThemeContext = createContext<ThemeContextType>({
   isDark: false,
   theme: lightTheme,
   floatingLeavesEnabled: true,
-  calmWaterEnabled: false,
+  calmWaterEnabled: true,
+  isThemeModalOpen: false,
   setThemeMode: () => {},
   toggleTheme: () => {},
   toggleFloatingLeaves: () => {},
   toggleCalmWater: () => {},
+  setThemeModalOpen: () => {},
 });
 
 export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
@@ -64,6 +68,7 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       return true;
     }
   });
+  const [isThemeModalOpen, setThemeModalOpen] = useState<boolean>(false);
 
   const setThemeMode = useCallback((mode: ThemeMode) => {
     setThemeModeState(mode);
@@ -121,12 +126,14 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       theme,
       floatingLeavesEnabled,
       calmWaterEnabled,
+      isThemeModalOpen,
       setThemeMode,
       toggleTheme,
       toggleFloatingLeaves,
       toggleCalmWater,
+      setThemeModalOpen,
     }),
-    [themeMode, activeTheme, isDark, theme, floatingLeavesEnabled, calmWaterEnabled, setThemeMode, toggleTheme, toggleFloatingLeaves, toggleCalmWater]
+    [themeMode, activeTheme, isDark, theme, floatingLeavesEnabled, calmWaterEnabled, isThemeModalOpen, setThemeMode, toggleTheme, toggleFloatingLeaves, toggleCalmWater]
   );
 
   return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>;

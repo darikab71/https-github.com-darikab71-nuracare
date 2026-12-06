@@ -13,12 +13,11 @@ export default function ThemeToggleButton({
   size = 20,
   showModalOnClick = true,
 }: ThemeToggleButtonProps) {
-  const { isDark, activeTheme, toggleTheme, theme } = useTheme();
-  const [modalVisible, setModalVisible] = useState(false);
+  const { isDark, activeTheme, toggleTheme, theme, isThemeModalOpen, setThemeModalOpen } = useTheme();
 
   const handlePress = () => {
     if (showModalOnClick) {
-      setModalVisible(true);
+      setThemeModalOpen(true);
     } else {
       toggleTheme();
     }
@@ -48,7 +47,7 @@ export default function ThemeToggleButton({
           },
         ]}
         onPress={handlePress}
-        onLongPress={() => setModalVisible(true)}
+        onLongPress={() => setThemeModalOpen(true)}
         activeOpacity={0.75}
         accessibilityLabel="Toggle Theme & Night Vision"
       >
@@ -56,8 +55,8 @@ export default function ThemeToggleButton({
       </TouchableOpacity>
 
       <ThemeSelectorModal
-        visible={modalVisible}
-        onClose={() => setModalVisible(false)}
+        visible={isThemeModalOpen}
+        onClose={() => setThemeModalOpen(false)}
       />
     </>
   );

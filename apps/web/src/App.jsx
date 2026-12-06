@@ -39,6 +39,7 @@ import ChatErrorBoundary from '@/features/chat/ChatErrorBoundary';
 import OfflineBanner from '@/components/system/OfflineBanner';
 import AdminDashboard from '@/pages/Admin';
 import WebUpdateToast from '@/components/system/WebUpdateToast';
+import AppTourOverlay, { WEB_TOUR_STORAGE_KEY } from '@/components/shared/AppTourOverlay';
 
 const DynamicIcon = ({ name, ...props }) => {
   const IconComponent = Icons[name];
@@ -129,6 +130,7 @@ export default function App() {
   }, [location.pathname]);
 
   const [downloadModalOpen, setDownloadModalOpen] = useState(false);
+  const [tourOpen, setTourOpen] = useState(() => localStorage.getItem(WEB_TOUR_STORAGE_KEY) !== 'true');
   const [webTheme, setWebTheme] = useState(() => localStorage.getItem('nuracare_web_theme') || 'system');
   const [floatingLeavesEnabled, setFloatingLeavesEnabled] = useState(() => localStorage.getItem('nuracare_floating_leaves') !== 'false');
   const [calmWaterEnabled, setCalmWaterEnabled] = useState(() => localStorage.getItem('nuracare_calm_water') !== 'false');
@@ -885,6 +887,12 @@ export default function App() {
       <OfflineBanner />
       <DailyCheckIn isGlobal={true} />
       <FloatingLeaves enabled={floatingLeavesEnabled} />
+      <AppTourOverlay
+        isOpen={tourOpen}
+        onClose={() => setTourOpen(false)}
+        setActivePage={setActivePage}
+        setSidebarOpen={setSidebarOpen}
+      />
       <div className={`sidebar-overlay ${sidebarOpen ? 'open' : ''}`} onClick={() => setSidebarOpen(false)}></div>
       <aside className={`sidebar ${sidebarOpen ? 'open' : ''}`}>
         <div className="sidebar-logo">
@@ -941,6 +949,7 @@ export default function App() {
             {renderAmbientThemeControls(false)}
           </div>
           <NavItem icon={Icons.User} label={t("profile")} active={activePage === 'profile'} onClick={() => { setActivePage('profile'); setSidebarOpen(false); }} />
+          <NavItem icon={Icons.Sparkles} label="Interactive App Tour" active={tourOpen} onClick={() => { setTourOpen(true); }} />
           <NavItem icon={Icons.Smartphone} label="Get Mobile App" active={false} onClick={() => { setDownloadModalOpen(true); setSidebarOpen(false); }} />
           <NavItem icon={Icons.Star} label={t("upgrade_premium")} active={activePage === 'upgrade'} onClick={() => { setActivePage('upgrade'); setSidebarOpen(false); }} />
           <div style={{ marginTop: 16, borderTop: '1px solid var(--border)', paddingTop: 16, display: 'flex', flexDirection: 'column', gap: 10, paddingLeft: 8 }}>

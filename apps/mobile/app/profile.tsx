@@ -45,6 +45,7 @@ import {
 } from 'lucide-react-native';
 import { TSOM_TYPES } from '../src/lib/ethiopianCalendar';
 import ThemeSelectorModal from '../src/components/theme/ThemeSelectorModal';
+import { useTour } from '../src/context/TourContext';
 import { checkForAppUpdates } from '../src/services/versionCheck';
 import * as Updates from 'expo-updates';
 import Constants from 'expo-constants';
@@ -67,6 +68,7 @@ export default function ProfileScreen() {
     toggleFloatingLeaves,
     toggleCalmWater,
   } = useTheme();
+  const { startTour } = useTour();
   
   const [showThemeModal, setShowThemeModal] = useState(false);
 
@@ -619,6 +621,24 @@ export default function ProfileScreen() {
             </Text>
           </View>
         </View>
+
+        {/* Replay Interactive App Tour */}
+        <TouchableOpacity
+          style={[styles.clickableCardRow, { backgroundColor: theme.surface, borderColor: theme.accent + '50', marginBottom: 14 }]}
+          onPress={() => startTour(true)}
+          activeOpacity={0.8}
+        >
+          <View style={[styles.cardIconBox, { backgroundColor: theme.accentGlow }]}>
+            <Sparkles size={20} color={theme.accent} />
+          </View>
+          <View style={styles.cardRowContent}>
+            <Text style={[styles.cardRowTitle, { color: theme.textPrimary }]}>Interactive App Tour</Text>
+            <Text style={[styles.cardRowSub, { color: theme.textSecondary }]}>
+              Take a fun animated walkthrough of every section
+            </Text>
+          </View>
+          <ChevronRight size={18} color={theme.textTertiary} />
+        </TouchableOpacity>
 
         {/* Sign Out Button */}
         <TouchableOpacity
