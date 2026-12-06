@@ -1,15 +1,11 @@
-import React, { useEffect, useRef, useMemo, useState } from 'react';
+import React, { useEffect, useRef, useMemo } from 'react';
 import {
   View,
-  Text,
-  TouchableOpacity,
   StyleSheet,
   Animated,
   Dimensions,
   Platform,
 } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Volume2, VolumeX } from 'lucide-react-native';
 import { useTheme } from '../../context/ThemeContext';
 import Svg, {
   Path,
@@ -17,14 +13,10 @@ import Svg, {
   LinearGradient as SvgLinearGradient,
   RadialGradient as SvgRadialGradient,
   Stop,
-  Rect,
-  Line,
   Ellipse,
   Circle,
   G,
 } from 'react-native-svg';
-
-const Audio: any = null;
 
 const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get('window');
 
@@ -144,13 +136,201 @@ function renderSVG(type: string, id: string | number) {
   }
 }
 
+const ELEMENT_COUNT = 24;
+
 export default function FloatingNatureBackground({
   children,
+  intensity = 'vibrant',
 }: FloatingNatureBackgroundProps) {
-  const { theme } = useTheme();
+  const { theme, isDark } = useTheme();
+  const elementCount = intensity === 'gentle' ? 14 : ELEMENT_COUNT;
+
+  const elementsConfig = useMemo(() => {
+    return Array.from({ length: elementCount }).map((_, i) => {
+      const type = svgTypes[i % svgTypes.length];
+      const size = 16 + Math.floor(Math.random() * 16);
+      const startX = (i / elementCount) * SCREEN_WIDTH + (Math.random() * 24 - 12);
+      const driftX = (Math.random() * 70 + 35) * (i % 2 === 0 ? 1 : -1);
+      const duration = 12000 + Math.random() * 8000;
+      const initialProgress = (i / elementCount) * 0.92 + Math.random() * 0.06;
+
+      return {
+        id: `el-${i}`,
+        type,
+        width: size,
+        height: type === 'leaf' ? size * 1.15 : size,
+        startX,
+        driftX,
+        duration,
+        initialProgress,
+        opacity: (isDark ? 0.3 : 0.45) + Math.random() * 0.3,
+      };
+    });
+  }, [elementCount, isDark]);
+
+  const animatedValues = useRef(
+    Array.from({ length: ELEMENT_COUNT }).map((_, i) => ({
+      progress: new Animated.Value((i / ELEMENT_COUNT) * 0.92),
+    }))
+  ).current;
+
+  const windAnim1 = useRef(new Animated.Value(-SCREEN_WIDTH)).current;
+  const windAnim2 = useRef(new Animated.Value(-SCREEN_WIDTH * 1.5)).current;
+  const windOpacity = useRef(new Animated.Value(0.2)).current;
+
+  useEffect(() => {
+    let isMounted = true;
+    const useNative = Platform.OS !== 'web';
+
+    elementsConfig.forEach((cfg, idx) => {
+      const anim = animatedValues[idx].progress;
+
+      const runFall = (startVal: number) => {
+        if (!isMounted) return;
+        anim.setValue(startVal);
+        const remainingDuration = cfg.duration * (1 - startVal);
+
+        Animated.timing(anim, {
+          toValue: 1,
+          duration: remainingDuration,
+          useNativeDriver: useNative,
+        }).start(({ finished }) => {
+          if (finished && isMounted) {
+            runFall(0);
+          }
+        });
+      };
+
+      runFall(cfg.initialProgress);
+    });
+
+    const animateWind = () => {
+      if (!isMounted) return;
+      windAnim1.setValue(-SCREEN_WIDTH);
+      windAnim2.setValue(-SCREEN_WIDTH * 1.5);
+
+      Animated.parallel([
+        Animated.timing(windAnim1, {
+          toValue: SCREEN_WIDTH * 1.2,
+          duration: 9000,
+          useNativeDriver: useNative,
+        }),
+        Animated.timing(windAnim2, {
+          toValue: SCREEN_WIDTH * 1.5,
+          duration: 12000,
+          useNativeDriver: useNative,
+        }),
+        Animated.sequence([
+          Animated.timing(windOpacity, { toValue: 0.4, duration: 4500, useNativeDriver: useNative }),
+          Animated.timing(windOpacity, { toValue: 0.1, duration: 4500, useNativeDriver: useNative }),
+        ]),
+      ]).start(({ finished }) => {
+        if (finished && isMounted) animateWind();
+      });
+    };
+
+    animateWind();
+
+    return () => {
+      isMounted = false;
+    };
+  }, [elementsConfig, animatedValues, windAnim1, windAnim2, windOpacity]);
 
   return (
-    <View style={[styles.container, { backgroundColor: theme.background }]}>
+    <View style={styles.container}>
+      <View style={[styles.calmBase, { backgroundColor: theme.background }]} />
+
+      <Animated.View
+        pointerEvents="none"
+        style={[
+          styles.windLineWrap,
+          {
+            top: 110,
+            opacity: windOpacity,
+            transform: [{ translateX: windAnim1 }],
+          },
+        ]}
+      >
+        <Svg width={SCREEN_WIDTH * 1.5} height={60} viewBox="0 0 500 60">
+          <Path
+            d="M 0 30 Q 120 5 250 30 T 500 30"
+            fill="none"
+            stroke="rgba(34, 197, 94, 0.2)"
+            strokeWidth={2.5}
+            strokeLinecap="round"
+          />
+        </Svg>
+      </Animated.View>
+
+      <Animated.View
+        pointerEvents="none"
+        style={[
+          styles.windLineWrap,
+          {
+            top: 360,
+            opacity: windOpacity,
+            transform: [{ translateX: windAnim2 }],
+          },
+        ]}
+      >
+        <Svg width={SCREEN_WIDTH * 1.8} height={80} viewBox="0 0 600 80">
+          <Path
+            d="M 0 40 Q 150 70 300 40 T 600 40"
+            fill="none"
+            stroke="rgba(16, 185, 129, 0.16)"
+            strokeWidth={2}
+            strokeLinecap="round"
+          />
+        </Svg>
+      </Animated.View>
+
+      {elementsConfig.map((el, idx) => {
+        const anim = animatedValues[idx].progress;
+
+        const translateY = anim.interpolate({
+          inputRange: [0, 0.5, 1],
+          outputRange: [-60, SCREEN_HEIGHT * 0.5, SCREEN_HEIGHT + 60],
+        });
+
+        const translateX = anim.interpolate({
+          inputRange: [0, 0.5, 1],
+          outputRange: [el.startX, el.startX + el.driftX, el.startX + el.driftX * 1.6],
+        });
+
+        const rotateZ = anim.interpolate({
+          inputRange: [0, 0.5, 1],
+          outputRange: ['0deg', '90deg', '180deg'],
+        });
+
+        const scale = anim.interpolate({
+          inputRange: [0, 0.5, 1],
+          outputRange: [0.85, 1.1, 0.9],
+        });
+
+        return (
+          <Animated.View
+            key={el.id}
+            pointerEvents="none"
+            style={[
+              styles.element,
+              {
+                width: el.width,
+                height: el.height,
+                opacity: el.opacity,
+                transform: [
+                  { translateX },
+                  { translateY },
+                  { rotate: rotateZ },
+                  { scale },
+                ],
+              },
+            ]}
+          >
+            {renderSVG(el.type, el.id)}
+          </Animated.View>
+        );
+      })}
+
       <View style={styles.contentWrap}>{children}</View>
     </View>
   );
