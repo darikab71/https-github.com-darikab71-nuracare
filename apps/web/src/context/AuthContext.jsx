@@ -8,22 +8,37 @@ export function AuthProvider({ children }) {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
+    let active = true;
+    const timeoutId = setTimeout(() => {
+      if (active) setLoading(false);
+    }, 2500);
+
     supabase.auth.getSession()
       .then(({ data: { session } }) => {
+        if (!active) return;
+        clearTimeout(timeoutId);
         setUser(session?.user ?? null);
         setLoading(false);
       })
       .catch(() => {
+        if (!active) return;
+        clearTimeout(timeoutId);
         setUser(null);
         setLoading(false);
       });
 
     const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
+      if (!active) return;
+      clearTimeout(timeoutId);
       setUser(session?.user ?? null);
       setLoading(false);
     });
 
-    return () => subscription.unsubscribe();
+    return () => {
+      active = false;
+      clearTimeout(timeoutId);
+      subscription.unsubscribe();
+    };
   }, []);
 
   const signUpWithEmail = async (email, password, name, phone) => {
