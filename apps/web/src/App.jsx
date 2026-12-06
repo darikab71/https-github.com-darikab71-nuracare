@@ -131,7 +131,7 @@ export default function App() {
   const [downloadModalOpen, setDownloadModalOpen] = useState(false);
   const [webTheme, setWebTheme] = useState(() => localStorage.getItem('nuracare_web_theme') || 'system');
   const [floatingLeavesEnabled, setFloatingLeavesEnabled] = useState(() => localStorage.getItem('nuracare_floating_leaves') !== 'false');
-  const [calmWaterEnabled, setCalmWaterEnabled] = useState(() => localStorage.getItem('nuracare_calm_water') === 'true');
+  const [calmWaterEnabled, setCalmWaterEnabled] = useState(() => localStorage.getItem('nuracare_calm_water') !== 'false');
   const waterAudioRef = useRef(null);
 
   useEffect(() => {
@@ -156,7 +156,17 @@ export default function App() {
     }
     const audio = waterAudioRef.current;
     if (calmWaterEnabled) {
-      audio.play().catch(() => {});
+      const tryPlay = () => {
+        audio.play().catch(() => {});
+      };
+      tryPlay();
+      window.addEventListener('pointerdown', tryPlay, { once: true });
+      window.addEventListener('keydown', tryPlay, { once: true });
+      return () => {
+        window.removeEventListener('pointerdown', tryPlay);
+        window.removeEventListener('keydown', tryPlay);
+        audio.pause();
+      };
     } else {
       audio.pause();
     }
@@ -165,7 +175,8 @@ export default function App() {
     };
   }, [calmWaterEnabled]);
 
-  const toggleThemeMode = () => setWebTheme((prev) => (prev === 'dark' ? 'light' : 'dark'));
+  const prefersDarkMedia = typeof window !== 'undefined' && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+  const isEffectiveDark = webTheme === 'dark' || (webTheme === 'system' && prefersDarkMedia);
   const toggleFloatingLeaves = () => setFloatingLeavesEnabled((prev) => !prev);
   const toggleCalmWater = () => setCalmWaterEnabled((prev) => !prev);
 
@@ -173,9 +184,8 @@ export default function App() {
     <div
       style={{
         display: 'flex',
-        alignItems: 'center',
+        flexDirection: 'column',
         gap: 6,
-        flexWrap: 'wrap',
         ...(compact
           ? {
               position: 'fixed',
@@ -185,78 +195,122 @@ export default function App() {
               background: 'var(--white)',
               border: '1px solid var(--border)',
               borderRadius: '14px',
-              padding: '6px 8px',
+              padding: '8px 10px',
               boxShadow: 'var(--shadow-md)',
             }
           : { marginBottom: 10 }),
       }}
     >
-      <button
-        type="button"
-        onClick={toggleThemeMode}
-        title={webTheme === 'dark' ? 'Switch to Light mode' : 'Switch to Night mode'}
-        aria-label="Toggle Light and Night mode"
+      <div
+        role="group"
+        aria-label="Theme Light and Dark switcher"
         style={{
-          padding: '7px 10px',
-          borderRadius: '10px',
+          display: 'grid',
+          gridTemplateColumns: '1fr 1fr',
+          gap: 6,
+          padding: 4,
+          borderRadius: '12px',
           border: '1px solid var(--border)',
           background: 'var(--bg)',
-          color: 'var(--text)',
-          cursor: 'pointer',
-          display: 'inline-flex',
-          alignItems: 'center',
-          gap: 5,
-          fontSize: 12,
-          fontWeight: 600,
         }}
       >
-        {webTheme === 'dark' ? <Icons.Sun size={14} /> : <Icons.Moon size={14} />}
-        <span>{webTheme === 'dark' ? 'Light' : 'Night'}</span>
-      </button>
-      <button
-        type="button"
-        onClick={toggleFloatingLeaves}
-        title="Turn Floating Leaves On or Off"
-        aria-pressed={floatingLeavesEnabled}
-        style={{
-          padding: '7px 10px',
-          borderRadius: '10px',
-          border: floatingLeavesEnabled ? '1px solid var(--green)' : '1px solid var(--border)',
-          background: floatingLeavesEnabled ? 'var(--green-light)' : 'var(--bg)',
-          color: floatingLeavesEnabled ? 'var(--green-dark)' : 'var(--text-muted)',
-          cursor: 'pointer',
-          display: 'inline-flex',
-          alignItems: 'center',
-          gap: 5,
-          fontSize: 12,
-          fontWeight: 600,
-        }}
-      >
-        <Icons.Leaf size={14} />
-        <span>Leaves {floatingLeavesEnabled ? 'ON' : 'OFF'}</span>
-      </button>
-      <button
-        type="button"
-        onClick={toggleCalmWater}
-        title="Turn Calm Water sound On or Off"
-        aria-pressed={calmWaterEnabled}
-        style={{
-          padding: '7px 10px',
-          borderRadius: '10px',
-          border: calmWaterEnabled ? '1px solid var(--green)' : '1px solid var(--border)',
-          background: calmWaterEnabled ? 'var(--green-light)' : 'var(--bg)',
-          color: calmWaterEnabled ? 'var(--green-dark)' : 'var(--text-muted)',
-          cursor: 'pointer',
-          display: 'inline-flex',
-          alignItems: 'center',
-          gap: 5,
-          fontSize: 12,
-          fontWeight: 600,
-        }}
-      >
-        {calmWaterEnabled ? <Icons.Volume2 size={14} /> : <Icons.Droplets size={14} />}
-        <span>Water {calmWaterEnabled ? 'ON' : 'OFF'}</span>
-      </button>
+        <button
+          type="button"
+          onClick={() => setWebTheme('light')}
+          title="Switch to Light Mode"
+          aria-pressed={!isEffectiveDark}
+          style={{
+            padding: '6px 10px',
+            borderRadius: '8px',
+            border: !isEffectiveDark ? '1px solid var(--green)' : '1px solid transparent',
+            background: !isEffectiveDark ? 'var(--green-light)' : 'transparent',
+            color: !isEffectiveDark ? 'var(--green-dark)' : 'var(--text-muted)',
+            cursor: 'pointer',
+            display: 'inline-flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            gap: 5,
+            fontSize: 12,
+            fontWeight: 700,
+          }}
+        >
+          <Icons.Sun size={14} />
+          <span>Light</span>
+        </button>
+        <button
+          type="button"
+          onClick={() => setWebTheme('dark')}
+          title="Switch to Dark Mode"
+          aria-pressed={isEffectiveDark}
+          style={{
+            padding: '6px 10px',
+            borderRadius: '8px',
+            border: isEffectiveDark ? '1px solid var(--green)' : '1px solid transparent',
+            background: isEffectiveDark ? 'var(--green-light)' : 'transparent',
+            color: isEffectiveDark ? 'var(--green-dark)' : 'var(--text-muted)',
+            cursor: 'pointer',
+            display: 'inline-flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            gap: 5,
+            fontSize: 12,
+            fontWeight: 700,
+          }}
+        >
+          <Icons.Moon size={14} />
+          <span>Dark</span>
+        </button>
+      </div>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+        <button
+          type="button"
+          onClick={toggleFloatingLeaves}
+          title="Turn Floating Leaves On or Off"
+          aria-pressed={floatingLeavesEnabled}
+          style={{
+            flex: 1,
+            padding: '7px 10px',
+            borderRadius: '10px',
+            border: floatingLeavesEnabled ? '1px solid var(--green)' : '1px solid var(--border)',
+            background: floatingLeavesEnabled ? 'var(--green-light)' : 'var(--bg)',
+            color: floatingLeavesEnabled ? 'var(--green-dark)' : 'var(--text-muted)',
+            cursor: 'pointer',
+            display: 'inline-flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            gap: 5,
+            fontSize: 12,
+            fontWeight: 600,
+          }}
+        >
+          <Icons.Leaf size={14} />
+          <span>Leaves {floatingLeavesEnabled ? 'ON' : 'OFF'}</span>
+        </button>
+        <button
+          type="button"
+          onClick={toggleCalmWater}
+          title="Turn Calm Water sound On or Off"
+          aria-pressed={calmWaterEnabled}
+          style={{
+            flex: 1,
+            padding: '7px 10px',
+            borderRadius: '10px',
+            border: calmWaterEnabled ? '1px solid var(--green)' : '1px solid var(--border)',
+            background: calmWaterEnabled ? 'var(--green-light)' : 'var(--bg)',
+            color: calmWaterEnabled ? 'var(--green-dark)' : 'var(--text-muted)',
+            cursor: 'pointer',
+            display: 'inline-flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            gap: 5,
+            fontSize: 12,
+            fontWeight: 600,
+          }}
+        >
+          {calmWaterEnabled ? <Icons.Volume2 size={14} /> : <Icons.Droplets size={14} />}
+          <span>Water {calmWaterEnabled ? 'ON' : 'OFF'}</span>
+        </button>
+      </div>
     </div>
   );
 

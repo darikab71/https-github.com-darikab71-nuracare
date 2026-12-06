@@ -17,6 +17,7 @@ import Svg, {
   Circle,
   G,
 } from 'react-native-svg';
+import { WATER_STREAM_WAV_BASE64 } from './waterStreamAudio';
 
 let AmbientWebView: any = null;
 if (Platform.OS !== 'web') {
@@ -28,55 +29,56 @@ if (Platform.OS !== 'web') {
   }
 }
 
-const CALM_WATER_SYNTH_HTML = `<!DOCTYPE html>
+const CALM_WATER_WAV_HTML = `<!DOCTYPE html>
 <html>
 <head><meta name="viewport" content="width=device-width,initial-scale=1"/></head>
 <body style="margin:0;background:transparent;">
+<audio id="waterAudio" autoplay loop playsinline src="data:audio/wav;base64,${WATER_STREAM_WAV_BASE64}"></audio>
 <script>
-try {
-  const AudioCtx = window.AudioContext || window.webkitAudioContext;
-  if (AudioCtx) {
-    const ctx = new AudioCtx();
-    const bufferSize = ctx.sampleRate * 4;
-    const buffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
-    const data = buffer.getChannelData(0);
-    let lastOut = 0;
-    for (let i = 0; i < bufferSize; i++) {
-      const white = Math.random() * 2 - 1;
-      data[i] = (lastOut + 0.03 * white) / 1.03;
-      lastOut = data[i];
-      data[i] *= 2.8;
-    }
-    const noise = ctx.createBufferSource();
-    noise.buffer = buffer;
-    noise.loop = true;
+(function() {
+  const b64 = "${WATER_STREAM_WAV_BASE64}";
+  const audioEl = document.getElementById('waterAudio');
+  if (audioEl) {
+    audioEl.volume = 0.45;
+  }
 
-    const filter = ctx.createBiquadFilter();
-    filter.type = 'bandpass';
-    filter.frequency.value = 520;
-    filter.Q.value = 0.7;
-
-    const lfo = ctx.createOscillator();
-    const lfoGain = ctx.createGain();
-    lfo.frequency.value = 0.18;
-    lfoGain.gain.value = 180;
-    lfo.connect(lfoGain);
-    lfoGain.connect(filter.frequency);
-
-    const masterGain = ctx.createGain();
-    masterGain.gain.value = 0.18;
-
-    noise.connect(filter);
-    filter.connect(masterGain);
-    masterGain.connect(ctx.destination);
-
-    noise.start(0);
-    lfo.start(0);
-    if (ctx.state === 'suspended') {
-      ctx.resume().catch(() => {});
+  function startWebAudioLoop() {
+    try {
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      if (!AudioCtx) return false;
+      const ctx = new AudioCtx();
+      const raw = atob(b64);
+      const arr = new Uint8Array(raw.length);
+      for (let i = 0; i < raw.length; i++) arr[i] = raw.charCodeAt(i);
+      ctx.decodeAudioData(arr.buffer, function(audioBuf) {
+        const src = ctx.createBufferSource();
+        src.buffer = audioBuf;
+        src.loop = true;
+        const gain = ctx.createGain();
+        gain.gain.value = 0.45;
+        src.connect(gain);
+        gain.connect(ctx.destination);
+        src.start(0);
+        if (ctx.state === 'suspended') {
+          ctx.resume().catch(function() {});
+        }
+        if (audioEl) {
+          audioEl.pause();
+        }
+      }, function() {
+        if (audioEl) audioEl.play().catch(function() {});
+      });
+      return true;
+    } catch (e) {
+      if (audioEl) audioEl.play().catch(function() {});
+      return false;
     }
   }
-} catch (e) {}
+
+  if (!startWebAudioLoop() && audioEl) {
+    audioEl.play().catch(function() {});
+  }
+})();
 </script>
 </body>
 </html>`;
@@ -213,13 +215,27 @@ export default function FloatingNatureBackground({
     if (Platform.OS !== 'web' || typeof window === 'undefined') return;
     try {
       if (!webAudioRef.current) {
-        const audio = new (window as any).Audio('/water_stream.wav');
+        const audio = new (window as any).Audio(`data:audio/wav;base64,${WATER_STREAM_WAV_BASE64}`);
         audio.loop = true;
         audio.volume = 0.45;
         webAudioRef.current = audio;
       }
       if (calmWaterEnabled) {
-        webAudioRef.current.play().catch(() => {});
+        const tryPlay = () => {
+          if (webAudioRef.current) {
+            webAudioRef.current.play().catch(() => {});
+          }
+        };
+        tryPlay();
+        window.addEventListener('pointerdown', tryPlay, { once: true });
+        window.addEventListener('keydown', tryPlay, { once: true });
+        return () => {
+          window.removeEventListener('pointerdown', tryPlay);
+          window.removeEventListener('keydown', tryPlay);
+          if (webAudioRef.current) {
+            webAudioRef.current.pause();
+          }
+        };
       } else {
         webAudioRef.current.pause();
       }
@@ -335,7 +351,8 @@ export default function FloatingNatureBackground({
             javaScriptEnabled={true}
             mediaPlaybackRequiresUserAction={false}
             allowsInlineMediaPlayback={true}
-            source={{ html: CALM_WATER_SYNTH_HTML }}
+            mixedContentMode="always"
+            source={{ html: CALM_WATER_WAV_HTML }}
             style={{ width: 1, height: 1, backgroundColor: 'transparent' }}
           />
         </View>

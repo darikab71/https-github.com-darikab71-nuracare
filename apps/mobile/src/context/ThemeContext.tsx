@@ -59,9 +59,9 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   const [calmWaterEnabled, setCalmWaterEnabled] = useState<boolean>(() => {
     try {
       const saved = storage.getString(WATER_STORAGE_KEY);
-      return saved === 'true';
+      return saved === undefined || saved === null ? true : saved !== 'false';
     } catch {
-      return false;
+      return true;
     }
   });
 

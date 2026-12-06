@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { View, StyleSheet, Platform, TouchableOpacity } from 'react-native';
+import { View, StyleSheet, Platform, TouchableOpacity, Animated, Easing } from 'react-native';
 import * as THREE from 'three';
 import Svg, {
   Circle as SvgCircle,
@@ -57,8 +57,55 @@ export default function ThreeAvatarCanvas({
 
   // Tap reaction animation state
   const tapAnimTime = useRef(-1);
-  const [webViewLoaded, setWebViewLoaded] = useState(false);
+  const [webViewReady, setWebViewReady] = useState(false);
   const [webViewError, setWebViewError] = useState(false);
+  const [webGlFailed, setWebGlFailed] = useState(false);
+
+  // Smooth native breathing & sway loop for SVG fallback/loading layer
+  const nativeBreath = useRef(new Animated.Value(0)).current;
+  const nativeSway = useRef(new Animated.Value(0)).current;
+  const nativeTapScale = useRef(new Animated.Value(1)).current;
+
+  useEffect(() => {
+    const breathLoop = Animated.loop(
+      Animated.sequence([
+        Animated.timing(nativeBreath, {
+          toValue: 1,
+          duration: 1800,
+          easing: Easing.inOut(Easing.quad),
+          useNativeDriver: Platform.OS !== 'web',
+        }),
+        Animated.timing(nativeBreath, {
+          toValue: 0,
+          duration: 1800,
+          easing: Easing.inOut(Easing.quad),
+          useNativeDriver: Platform.OS !== 'web',
+        }),
+      ])
+    );
+    const swayLoop = Animated.loop(
+      Animated.sequence([
+        Animated.timing(nativeSway, {
+          toValue: 1,
+          duration: 2800,
+          easing: Easing.inOut(Easing.sin),
+          useNativeDriver: Platform.OS !== 'web',
+        }),
+        Animated.timing(nativeSway, {
+          toValue: -1,
+          duration: 2800,
+          easing: Easing.inOut(Easing.sin),
+          useNativeDriver: Platform.OS !== 'web',
+        }),
+      ])
+    );
+    breathLoop.start();
+    swayLoop.start();
+    return () => {
+      breathLoop.stop();
+      swayLoop.stop();
+    };
+  }, []);
 
   useEffect(() => {
     if (Platform.OS !== 'web' || !containerRef.current) return;
@@ -67,21 +114,29 @@ export default function ThreeAvatarCanvas({
     const width = container.clientWidth || 340;
     const height = container.clientHeight || 180;
 
-    // 1. SCENE
-    const scene = new THREE.Scene();
-    sceneRef.current = scene;
+    let renderer: THREE.WebGLRenderer;
+    try {
+      // 1. SCENE
+      const scene = new THREE.Scene();
+      sceneRef.current = scene;
 
-    // 2. CAMERA
-    const camera = new THREE.PerspectiveCamera(38, width / height, 0.1, 100);
-    camera.position.set(0, 0.2, 3.6);
-    cameraRef.current = camera;
+      // 2. CAMERA
+      const camera = new THREE.PerspectiveCamera(38, width / height, 0.1, 100);
+      camera.position.set(0, 0.2, 3.6);
+      cameraRef.current = camera;
 
-    // 3. RENDERER
-    const renderer = new THREE.WebGLRenderer({
-      alpha: true,
-      antialias: true,
-      powerPreference: 'high-performance',
-    });
+      // 3. RENDERER
+      renderer = new THREE.WebGLRenderer({
+        alpha: true,
+        antialias: true,
+        powerPreference: 'high-performance',
+      });
+    } catch {
+      setWebGlFailed(true);
+      return;
+    }
+    const scene = sceneRef.current!;
+    const camera = cameraRef.current!;
     renderer.setSize(width, height);
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -300,6 +355,10 @@ export default function ThreeAvatarCanvas({
 
   const handleTriggerTap = () => {
     tapAnimTime.current = clockRef.current?.getElapsedTime() ?? 0;
+    Animated.sequence([
+      Animated.timing(nativeTapScale, { toValue: 1.12, duration: 110, useNativeDriver: Platform.OS !== 'web' }),
+      Animated.spring(nativeTapScale, { toValue: 1, friction: 4, tension: 45, useNativeDriver: Platform.OS !== 'web' }),
+    ]).start();
     if (onTap) onTap();
   };
 
@@ -654,9 +713,32 @@ export default function ThreeAvatarCanvas({
     );
   };
 
+  const nativeTranslateY = nativeBreath.interpolate({
+    inputRange: [0, 1],
+    outputRange: [2, -4],
+  });
+  const nativeRotate = nativeSway.interpolate({
+    inputRange: [-1, 1],
+    outputRange: ['-2deg', '2deg'],
+  });
+
+  const renderAnimatedSvgFallback = () => (
+    <Animated.View
+      style={{
+        transform: [
+          { translateY: nativeTranslateY },
+          { rotate: nativeRotate },
+          { scale: nativeTapScale },
+        ],
+      }}
+    >
+      {renderSvgCompanion()}
+    </Animated.View>
+  );
+
   return (
     <View style={styles.canvasContainer}>
-      {Platform.OS === 'web' ? (
+      {Platform.OS === 'web' && !webGlFailed ? (
         <div
           ref={containerRef}
           style={{
@@ -669,15 +751,15 @@ export default function ThreeAvatarCanvas({
           }}
           onClick={handleTriggerTap}
         />
-      ) : WebView && !webViewError ? (
+      ) : Platform.OS !== 'web' && WebView && !webViewError ? (
         <View style={styles.nativeWebViewWrap}>
-          {!webViewLoaded && (
+          {!webViewReady && (
             <TouchableOpacity
               onPress={handleTriggerTap}
               activeOpacity={0.9}
               style={styles.nativeFallbackOverlay}
             >
-              {renderSvgCompanion()}
+              {renderAnimatedSvgFallback()}
             </TouchableOpacity>
           )}
           <WebView
@@ -687,8 +769,9 @@ export default function ThreeAvatarCanvas({
             allowsInlineMediaPlayback={true}
             overScrollMode="never"
             nestedScrollEnabled={false}
-            onLoadEnd={() => setWebViewLoaded(true)}
             onError={() => setWebViewError(true)}
+            onHttpError={() => setWebViewError(true)}
+            onRenderProcessGone={() => setWebViewError(true)}
             source={{
               html: `
 <!DOCTYPE html>
@@ -697,7 +780,7 @@ export default function ThreeAvatarCanvas({
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
   <style>
     body, html { margin:0; padding:0; width:100%; height:100%; overflow:hidden; background:transparent; touch-action:manipulation; user-select:none; }
-    #canvas-box { width:100%; height:100%; display:flex; justify-content:center; align-items:center; position:relative; }
+    #canvas-box { width:100%; height:100%; min-width:260px; min-height:170px; display:flex; justify-content:center; align-items:center; position:relative; }
     canvas { display:block; width:100%; height:100%; }
   </style>
 </head>
@@ -712,6 +795,7 @@ export default function ThreeAvatarCanvas({
     const dpr = Math.min(window.devicePixelRatio || 2, 2);
     let w = 0;
     let h = 0;
+    let sentReady = false;
 
     function syncSize() {
       const nextW = window.innerWidth || document.documentElement.clientWidth || 320;
@@ -776,8 +860,9 @@ export default function ThreeAvatarCanvas({
         ctx.fill();
       });
 
-      const sway = Math.sin(t * 1.4) * 6;
-      const breath = Math.sin(t * 2.2) * 4;
+      const yaw = Math.sin(t * 0.95) * 4.5;
+      const sway = Math.sin(t * 1.4) * 5;
+      const breath = Math.sin(t * 2.2) * 3.5;
       const cx = w / 2 + sway;
       const cy = h / 2 - 4 + breath;
 
@@ -794,7 +879,6 @@ export default function ThreeAvatarCanvas({
       ctx.translate(cx, cy);
       ctx.scale(tapScaleX, tapScaleY);
 
-      // Atmospheric aura
       const glowGrad = ctx.createRadialGradient(0, 0, 12, 0, 0, 82);
       glowGrad.addColorStop(0, 'rgba(34, 197, 94, 0.28)');
       glowGrad.addColorStop(1, 'rgba(34, 197, 94, 0)');
@@ -803,7 +887,6 @@ export default function ThreeAvatarCanvas({
       ctx.arc(0, 0, 82, 0, Math.PI * 2);
       ctx.fill();
 
-      // Shoulders / Blazer or Hoodie
       ctx.fillStyle = isNura ? '#1E5646' : '#22C55E';
       ctx.beginPath();
       ctx.ellipse(0, 56, 36, 22, 0, Math.PI, Math.PI * 2);
@@ -811,38 +894,35 @@ export default function ThreeAvatarCanvas({
       if (isNura) {
         ctx.fillStyle = '#FFFFFF';
         ctx.beginPath();
-        ctx.moveTo(-10, 38);
-        ctx.lineTo(10, 38);
-        ctx.lineTo(0, 54);
+        ctx.moveTo(-10 + yaw * 0.3, 38);
+        ctx.lineTo(10 + yaw * 0.3, 38);
+        ctx.lineTo(yaw * 0.3, 54);
         ctx.closePath();
         ctx.fill();
       }
 
-      // Neck
       ctx.fillStyle = skinDark;
       ctx.fillRect(-9, 26, 18, 16);
 
-      // Hair back & crown
       ctx.fillStyle = hairColor;
       ctx.beginPath();
       if (isNura) {
-        ctx.arc(0, -48, 18, 0, Math.PI * 2);
-        ctx.arc(0, -8, 40, 0, Math.PI * 2);
+        ctx.arc(-yaw * 0.35, -48, 18, 0, Math.PI * 2);
+        ctx.arc(-yaw * 0.2, -8, 40, 0, Math.PI * 2);
         ctx.fill();
         ctx.strokeStyle = '#15803D';
         ctx.lineWidth = 4;
         ctx.beginPath();
-        ctx.ellipse(0, -34, 15, 4, 0, 0, Math.PI * 2);
+        ctx.ellipse(-yaw * 0.3, -34, 15, 4, 0, 0, Math.PI * 2);
         ctx.stroke();
       } else {
-        ctx.arc(0, -14, 40, 0, Math.PI * 2);
-        ctx.arc(-20, -24, 18, 0, Math.PI * 2);
-        ctx.arc(20, -24, 18, 0, Math.PI * 2);
+        ctx.arc(-yaw * 0.2, -14, 40, 0, Math.PI * 2);
+        ctx.arc(-20 - yaw * 0.2, -24, 18, 0, Math.PI * 2);
+        ctx.arc(20 - yaw * 0.2, -24, 18, 0, Math.PI * 2);
         ctx.fill();
       }
 
-      // Face with 3D spherical shading
-      const faceGrad = ctx.createRadialGradient(-10, -12, 8, 0, 0, 44);
+      const faceGrad = ctx.createRadialGradient(-10 + yaw * 0.6, -12, 8, 0, 0, 44);
       faceGrad.addColorStop(0, '#F5CEB0');
       faceGrad.addColorStop(0.7, skinColor);
       faceGrad.addColorStop(1, skinDark);
@@ -851,86 +931,86 @@ export default function ThreeAvatarCanvas({
       ctx.ellipse(0, -2, 34, 40, 0, 0, Math.PI * 2);
       ctx.fill();
 
-      // Gold hoop earrings for Nura
       if (isNura) {
         ctx.strokeStyle = '#F59E0B';
         ctx.lineWidth = 2.4;
         ctx.beginPath();
-        ctx.arc(-35, 6, 5, 0, Math.PI * 2);
+        ctx.arc(-35 + yaw * 0.2, 6, 5, 0, Math.PI * 2);
         ctx.stroke();
         ctx.beginPath();
-        ctx.arc(35, 6, 5, 0, Math.PI * 2);
+        ctx.arc(35 + yaw * 0.2, 6, 5, 0, Math.PI * 2);
         ctx.stroke();
       }
 
-      // Cheek blush
       ctx.fillStyle = blushColor;
       ctx.beginPath();
-      ctx.ellipse(-19, 8, 7.5, 4, 0, 0, Math.PI * 2);
-      ctx.ellipse(19, 8, 7.5, 4, 0, 0, Math.PI * 2);
+      ctx.ellipse(-19 + yaw, 8, 7.5, 4, 0, 0, Math.PI * 2);
+      ctx.ellipse(19 + yaw, 8, 7.5, 4, 0, 0, Math.PI * 2);
       ctx.fill();
 
-      // Eyes
       const eyeY = -2;
       const eyeSpacing = 14;
       if (blink > 0) {
         ctx.strokeStyle = '#2D1B10';
         ctx.lineWidth = 2.4;
         ctx.beginPath();
-        ctx.arc(-eyeSpacing, eyeY, 6, 0.1 * Math.PI, 0.9 * Math.PI);
+        ctx.arc(-eyeSpacing + yaw, eyeY, 6, 0.1 * Math.PI, 0.9 * Math.PI);
         ctx.stroke();
         ctx.beginPath();
-        ctx.arc(eyeSpacing, eyeY, 6, 0.1 * Math.PI, 0.9 * Math.PI);
+        ctx.arc(eyeSpacing + yaw, eyeY, 6, 0.1 * Math.PI, 0.9 * Math.PI);
         ctx.stroke();
       } else {
         ctx.fillStyle = '#FFFFFF';
         ctx.beginPath();
-        ctx.ellipse(-eyeSpacing, eyeY, 7.5, 9.5, 0, 0, Math.PI * 2);
-        ctx.ellipse(eyeSpacing, eyeY, 7.5, 9.5, 0, 0, Math.PI * 2);
+        ctx.ellipse(-eyeSpacing + yaw, eyeY, 7.5, 9.5, 0, 0, Math.PI * 2);
+        ctx.ellipse(eyeSpacing + yaw, eyeY, 7.5, 9.5, 0, 0, Math.PI * 2);
         ctx.fill();
 
         ctx.fillStyle = '#1F1917';
         ctx.beginPath();
-        ctx.arc(-eyeSpacing, eyeY + 1, 4.6, 0, Math.PI * 2);
-        ctx.arc(eyeSpacing, eyeY + 1, 4.6, 0, Math.PI * 2);
+        ctx.arc(-eyeSpacing + yaw * 1.15, eyeY + 1, 4.6, 0, Math.PI * 2);
+        ctx.arc(eyeSpacing + yaw * 1.15, eyeY + 1, 4.6, 0, Math.PI * 2);
         ctx.fill();
 
         ctx.fillStyle = '#FFFFFF';
         ctx.beginPath();
-        ctx.arc(-eyeSpacing - 1.8, eyeY - 1.8, 2, 0, Math.PI * 2);
-        ctx.arc(eyeSpacing - 1.8, eyeY - 1.8, 2, 0, Math.PI * 2);
+        ctx.arc(-eyeSpacing - 1.8 + yaw * 1.15, eyeY - 1.8, 2, 0, Math.PI * 2);
+        ctx.arc(eyeSpacing - 1.8 + yaw * 1.15, eyeY - 1.8, 2, 0, Math.PI * 2);
         ctx.fill();
       }
 
-      // Signature Glasses
       ctx.strokeStyle = '#1E293B';
       ctx.lineWidth = 2.2;
       ctx.beginPath();
-      ctx.arc(-eyeSpacing, eyeY, 11.5, 0, Math.PI * 2);
+      ctx.arc(-eyeSpacing + yaw, eyeY, 11.5, 0, Math.PI * 2);
       ctx.stroke();
       ctx.beginPath();
-      ctx.arc(eyeSpacing, eyeY, 11.5, 0, Math.PI * 2);
+      ctx.arc(eyeSpacing + yaw, eyeY, 11.5, 0, Math.PI * 2);
       ctx.stroke();
       ctx.beginPath();
-      ctx.moveTo(-2.5, eyeY - 1);
-      ctx.lineTo(2.5, eyeY - 1);
+      ctx.moveTo(-2.5 + yaw, eyeY - 1);
+      ctx.lineTo(2.5 + yaw, eyeY - 1);
       ctx.stroke();
 
-      // Nose
       ctx.strokeStyle = skinDark;
       ctx.lineWidth = 1.8;
       ctx.beginPath();
-      ctx.arc(0, 10, 2.8, 0.2 * Math.PI, 0.8 * Math.PI);
+      ctx.arc(yaw * 1.1, 10, 2.8, 0.2 * Math.PI, 0.8 * Math.PI);
       ctx.stroke();
 
-      // Smile
       ctx.strokeStyle = '#D97768';
       ctx.lineWidth = 2.4;
       ctx.beginPath();
-      ctx.arc(0, 15, 8, 0.15 * Math.PI, 0.85 * Math.PI);
+      ctx.arc(yaw * 0.9, 15, 8, 0.15 * Math.PI, 0.85 * Math.PI);
       ctx.stroke();
 
       ctx.restore();
+
+      if (!sentReady && window.ReactNativeWebView) {
+        sentReady = true;
+        window.ReactNativeWebView.postMessage('ready');
+      }
+
       requestAnimationFrame(render);
     }
 
@@ -963,7 +1043,9 @@ export default function ThreeAvatarCanvas({
             scrollEnabled={false}
             bounces={false}
             onMessage={(e: any) => {
-              if (e.nativeEvent.data === 'tap') {
+              if (e.nativeEvent.data === 'ready') {
+                setWebViewReady(true);
+              } else if (e.nativeEvent.data === 'tap') {
                 handleTriggerTap();
               }
             }}
@@ -976,7 +1058,7 @@ export default function ThreeAvatarCanvas({
           style={styles.canvasContainer}
         >
           <View style={styles.nativeFallbackBox}>
-            {renderSvgCompanion()}
+            {renderAnimatedSvgFallback()}
           </View>
         </TouchableOpacity>
       )}

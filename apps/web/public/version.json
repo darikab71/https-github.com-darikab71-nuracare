@@ -1,17 +1,17 @@
 {
-  "appVersion": "1.0.14",
-  "versionCode": 17,
+  "appVersion": "1.0.15",
+  "versionCode": 18,
   "webVersion": "1.0.8",
   "minVersionCode": 1,
   "minSupportedVersion": "1.0.0",
   "forceUpdate": false,
   "releaseDate": "2026-12-06",
-  "apkFileName": "NuraCare-v1.0.14.apk",
+  "apkFileName": "NuraCare-v1.0.15.apk",
   "directApkUrl": "https://nuracare.pro.et/nuracare.apk",
   "downloadUrl": "https://nuracare.pro.et/api/download",
   "websiteUrl": "https://nuracare.pro.et",
   "changelogUrl": "https://nuracare.pro.et/changelog",
-  "releaseNotes": "Hardened Chapa Payment Ledger & Wallet Reversals\nLive Wearable Telemetry (Fitbit & Oura OAuth) & Real Biometric Scoring\nWeb & Mobile Security Hardening + Expo EAS Over-The-Air Updates\nComplete Universal Android compatibility (Android 7 - 15)",
+  "releaseNotes": "Updated NuraCare v1.0.15 with enhanced live sync, offline support, 3D avatar canvas, and calming audio.",
   "features": {
     "communityFeedEnabled": true,
     "nuraAIEnabled": true,
@@ -19,5 +19,6 @@
     "monetaryStakingEnabled": true,
     "offlineSyncEnabled": true,
     "challengesEnabled": true
-  }
+  },
+  "githubReleaseUrl": "https://github.com/markova-technologies/nuracare/releases/download/v1.0.15/NuraCare-v1.0.15.apk"
 }

@@ -149,6 +149,101 @@ export default function ThemeSelectorModal({ visible, onClose }: ThemeSelectorMo
             </TouchableOpacity>
           </View>
 
+          {/* Quick Controls Bar (Always Visible Without Scrolling) */}
+          <View style={[styles.quickControlsBar, { borderBottomColor: theme.borderSubtle, backgroundColor: theme.surface }]}>
+            <View style={styles.ambientRow}>
+              <TouchableOpacity
+                style={[
+                  styles.ambientToggleBtn,
+                  {
+                    backgroundColor: !isDark ? '#ecfdf5' : theme.surfaceElevated,
+                    borderColor: !isDark ? theme.accent : theme.borderSubtle,
+                  },
+                ]}
+                onPress={() => setThemeMode('light')}
+                activeOpacity={0.8}
+              >
+                <Sun size={15} color={!isDark ? theme.accent : theme.textSecondary} />
+                <View style={{ flex: 1 }}>
+                  <Text style={[styles.ambientBtnTitle, { color: theme.textPrimary }]}>Light Mode</Text>
+                  <Text style={[styles.ambientBtnSub, { color: !isDark ? theme.accent : theme.textSecondary }]}>
+                    {!isDark ? 'ON' : 'Tap to switch'}
+                  </Text>
+                </View>
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                style={[
+                  styles.ambientToggleBtn,
+                  {
+                    backgroundColor: isDark ? theme.accentDeep : theme.surfaceElevated,
+                    borderColor: isDark ? theme.accent : theme.borderSubtle,
+                  },
+                ]}
+                onPress={() => setThemeMode('dark')}
+                activeOpacity={0.8}
+              >
+                <Moon size={15} color={isDark ? theme.accent : theme.textSecondary} />
+                <View style={{ flex: 1 }}>
+                  <Text style={[styles.ambientBtnTitle, { color: theme.textPrimary }]}>Dark Mode</Text>
+                  <Text style={[styles.ambientBtnSub, { color: isDark ? theme.accent : theme.textSecondary }]}>
+                    {isDark ? 'ON' : 'Tap to switch'}
+                  </Text>
+                </View>
+              </TouchableOpacity>
+            </View>
+
+            <View style={[styles.ambientRow, { marginTop: 8 }]}>
+              <TouchableOpacity
+                style={[
+                  styles.ambientToggleBtn,
+                  {
+                    backgroundColor: floatingLeavesEnabled
+                      ? (isDark ? theme.accentDeep : '#ecfdf5')
+                      : theme.surfaceElevated,
+                    borderColor: floatingLeavesEnabled ? theme.accent : theme.borderSubtle,
+                  },
+                ]}
+                onPress={toggleFloatingLeaves}
+                activeOpacity={0.8}
+              >
+                <Leaf size={16} color={floatingLeavesEnabled ? theme.accent : theme.textSecondary} />
+                <View style={{ flex: 1 }}>
+                  <Text style={[styles.ambientBtnTitle, { color: theme.textPrimary }]}>Floating Leaves</Text>
+                  <Text style={[styles.ambientBtnSub, { color: floatingLeavesEnabled ? theme.accent : theme.textSecondary }]}>
+                    {floatingLeavesEnabled ? 'ON' : 'OFF'}
+                  </Text>
+                </View>
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                style={[
+                  styles.ambientToggleBtn,
+                  {
+                    backgroundColor: calmWaterEnabled
+                      ? (isDark ? theme.accentDeep : '#ecfdf5')
+                      : theme.surfaceElevated,
+                    borderColor: calmWaterEnabled ? theme.accent : theme.borderSubtle,
+                  },
+                ]}
+                onPress={toggleCalmWater}
+                activeOpacity={0.8}
+              >
+                {calmWaterEnabled ? (
+                  <Volume2 size={16} color={theme.accent} />
+                ) : (
+                  <Droplets size={16} color={theme.textSecondary} />
+                )}
+                <View style={{ flex: 1 }}>
+                  <Text style={[styles.ambientBtnTitle, { color: theme.textPrimary }]}>Water Sound</Text>
+                  <Text style={[styles.ambientBtnSub, { color: calmWaterEnabled ? theme.accent : theme.textSecondary }]}>
+                    {calmWaterEnabled ? 'ON' : 'OFF'}
+                  </Text>
+                </View>
+              </TouchableOpacity>
+            </View>
+          </View>
+
           {/* Theme List */}
           <ScrollView style={styles.list} showsVerticalScrollIndicator={false}>
             {THEME_OPTIONS.map((opt) => {
@@ -249,62 +344,6 @@ export default function ThemeSelectorModal({ visible, onClose }: ThemeSelectorMo
                 </TouchableOpacity>
               );
             })}
-
-            {/* Floating Leaves & Calm Water Controls */}
-            <View style={{ marginTop: 8, marginBottom: 12 }}>
-              <Text style={[styles.ambientHeading, { color: theme.textSecondary }]}>
-                Nature & Calm Water Controls
-              </Text>
-              <View style={styles.ambientRow}>
-                <TouchableOpacity
-                  style={[
-                    styles.ambientToggleBtn,
-                    {
-                      backgroundColor: floatingLeavesEnabled
-                        ? (isDark ? theme.accentDeep : '#ecfdf5')
-                        : theme.surfaceElevated,
-                      borderColor: floatingLeavesEnabled ? theme.accent : theme.borderSubtle,
-                    },
-                  ]}
-                  onPress={toggleFloatingLeaves}
-                  activeOpacity={0.8}
-                >
-                  <Leaf size={16} color={floatingLeavesEnabled ? theme.accent : theme.textSecondary} />
-                  <View style={{ flex: 1 }}>
-                    <Text style={[styles.ambientBtnTitle, { color: theme.textPrimary }]}>Floating Leaves</Text>
-                    <Text style={[styles.ambientBtnSub, { color: floatingLeavesEnabled ? theme.accent : theme.textSecondary }]}>
-                      {floatingLeavesEnabled ? 'ON' : 'OFF'}
-                    </Text>
-                  </View>
-                </TouchableOpacity>
-
-                <TouchableOpacity
-                  style={[
-                    styles.ambientToggleBtn,
-                    {
-                      backgroundColor: calmWaterEnabled
-                        ? (isDark ? theme.accentDeep : '#ecfdf5')
-                        : theme.surfaceElevated,
-                      borderColor: calmWaterEnabled ? theme.accent : theme.borderSubtle,
-                    },
-                  ]}
-                  onPress={toggleCalmWater}
-                  activeOpacity={0.8}
-                >
-                  {calmWaterEnabled ? (
-                    <Volume2 size={16} color={theme.accent} />
-                  ) : (
-                    <Droplets size={16} color={theme.textSecondary} />
-                  )}
-                  <View style={{ flex: 1 }}>
-                    <Text style={[styles.ambientBtnTitle, { color: theme.textPrimary }]}>Calm Water</Text>
-                    <Text style={[styles.ambientBtnSub, { color: calmWaterEnabled ? theme.accent : theme.textSecondary }]}>
-                      {calmWaterEnabled ? 'ON' : 'OFF'}
-                    </Text>
-                  </View>
-                </TouchableOpacity>
-              </View>
-            </View>
 
             {/* Night Vision Info Note */}
             <View
@@ -474,6 +513,11 @@ const styles = StyleSheet.create({
     flex: 1,
     fontSize: 11,
     lineHeight: 16,
+  },
+  quickControlsBar: {
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    borderBottomWidth: 1,
   },
   ambientHeading: {
     fontSize: 12,
