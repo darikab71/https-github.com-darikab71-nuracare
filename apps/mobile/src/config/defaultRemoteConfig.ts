@@ -6,17 +6,17 @@ import { RemoteConfigPayload } from './remoteConfigTypes';
  * Mirrors the structure of apps/web/api/config.js DEFAULT_CONFIG.
  */
 export const DEFAULT_REMOTE_CONFIG: RemoteConfigPayload = {
-  version: 3,
+  version: 4,
   minSupportedAppVersion: '1.0.0',
   environment: 'production',
   timestamp: new Date().toISOString(),
   updateManifest: {
-    latestVersion: '1.0.13',
-    latestVersionCode: 16,
+    latestVersion: '1.0.14',
+    latestVersionCode: 17,
     minSupportedVersionCode: 1,
     updateRequired: false,
     downloadUrl: 'https://nuracare.pro.et/api/download',
-    releaseNotes: 'NuraCare v1.0.13: Chapa Challenge Payment System, Expo EAS Over-The-Air (OTA) seamless updates, and dark/light theme contrast improvements.',
+    releaseNotes: 'NuraCare v1.0.14: Hardened Chapa payment ledger, live telemetry & wearables sync, real biometric dashboards, and Expo EAS OTA updates.',
   },
   home: {
     greetingFormat: 'time_adaptive',

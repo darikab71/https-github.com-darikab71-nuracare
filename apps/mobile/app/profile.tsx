@@ -533,7 +533,7 @@ export default function ProfileScreen() {
             </TouchableOpacity>
           </View>
           <Text style={[styles.sectionSubtitle, { color: theme.textSecondary }]}>
-            NuraCare v{Constants.expoConfig?.version || '1.0.13'} (Build {Constants.expoConfig?.android?.versionCode || 16}) • Live OTA updates active
+            NuraCare v{Constants.expoConfig?.version || '1.0.14'} (Build {Constants.expoConfig?.android?.versionCode || 17}) • Live OTA updates active
           </Text>
         </View>
 

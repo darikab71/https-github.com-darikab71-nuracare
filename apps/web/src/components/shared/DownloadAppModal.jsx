@@ -3,7 +3,7 @@ import * as Icons from 'lucide-react';
 import { showToast } from '@/lib/utils';
 
 // NuraCare Standalone Release Download
-const DEFAULT_VERSION = '1.0.13';
+const DEFAULT_VERSION = '1.0.14';
 const GITHUB_REPO = 'markova-technologies/nuracare';
 const DEFAULT_APK_URL = '/api/download';
 

@@ -23,16 +23,16 @@ const CORS_HEADERS = {
 
 /** Built-in default â€” used if REMOTE_CONFIG_JSON env var is not set */
 const DEFAULT_CONFIG = {
-  version: 3,
+  version: 4,
   minSupportedAppVersion: '1.0.0',
   environment: 'production',
   updateManifest: {
-    latestVersion: '1.0.13',
-    latestVersionCode: 16,
+    latestVersion: '1.0.14',
+    latestVersionCode: 17,
     minSupportedVersionCode: 1,
     updateRequired: false,
     downloadUrl: 'https://nuracare.pro.et/api/download',
-    releaseNotes: 'NuraCare v1.0.13: Chapa Challenge Payment System, Expo EAS Over-The-Air (OTA) seamless updates, and universal Android compatibility.',
+    releaseNotes: 'NuraCare v1.0.14: Hardened Chapa payment ledger, live telemetry & wearables sync, real biometric dashboards, and universal Android compatibility.',
   },
   home: {
     greetingFormat: 'time_adaptive',

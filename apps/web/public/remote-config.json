@@ -1,16 +1,16 @@
 {
-    "version":  3,
+    "version":  4,
     "minSupportedAppVersion":  "1.0.0",
     "environment":  "production",
-    "timestamp":  "2026-11-28T20:40:00.000Z",
+    "timestamp":  "2026-12-06T09:25:00.000Z",
     "updateManifest":  {
-                           "latestVersion":  "1.0.13",
-                           "latestVersionCode":  16,
+                           "latestVersion":  "1.0.14",
+                           "latestVersionCode":  17,
                            "minSupportedVersionCode":  1,
                            "updateRequired":  false,
                            "downloadUrl":  "https://nuracare.pro.et/api/download",
-                           "apkFileName":  "NuraCare-v1.0.13.apk",
-                           "releaseNotes":  "Chapa Challenge Payment System, Expo EAS Over-The-Air (OTA) seamless updates, and dark/light theme contrast improvements."
+                           "apkFileName":  "NuraCare-v1.0.14.apk",
+                           "releaseNotes":  "NuraCare v1.0.14: Hardened Chapa payment ledger, live telemetry & wearables sync, real biometric dashboards, and Expo EAS OTA updates."
                        },
     "home":  {
                  "greetingFormat":  "time_adaptive",

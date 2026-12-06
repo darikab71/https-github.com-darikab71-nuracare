@@ -62,7 +62,7 @@ export default function AdminDashboard({ onBack }) {
         paymentsGateway: data.activeServices?.paymentsGateway || 'Configured',
         totalIngestedEvents: data.metrics?.totalIngestedEvents ?? 0,
         totalCommunityPosts: data.metrics?.totalCommunityPosts ?? 0,
-        platformVersion: data.platformVersion || '1.0.13',
+        platformVersion: data.platformVersion || '1.0.14',
       });
       setLiveConnected(true);
       showNotification('Live platform telemetry synced from /api/admin.');

@@ -8,7 +8,7 @@
 export const config = { runtime: 'edge' };
 
 const REPO = 'markova-technologies/nuracare';
-const FALLBACK_VERSION = '1.0.13';
+const FALLBACK_VERSION = '1.0.14';
 const FALLBACK_DOWNLOAD_URL = 'https://nuracare.pro.et/nuracare.apk';
 
 const CORS_HEADERS = {
