@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useRef, useState, useEffect } from 'react';
 import {
   View,
   Text,
@@ -8,25 +8,22 @@ import {
   ScrollView,
   SafeAreaView,
   Alert,
+  TextInput,
+  Image,
+  ActivityIndicator,
 } from 'react-native';
-import {
-  Camera,
-  CheckCircle2,
-  AlertCircle,
-  X,
-  Play,
-  Pause,
-  RotateCcw,
-  Zap,
-  Activity,
-  ShieldCheck,
-  TrendingUp,
-  Award,
-} from 'lucide-react-native';
+import * as ImagePicker from 'expo-image-picker';
+import { Camera, UploadCloud, ShieldAlert, X, Info, CheckCircle2 } from 'lucide-react-native';
 import { useTheme } from '../../context/ThemeContext';
+import { useAuth } from '../../context/AuthContext';
 import { CommunityChallenge, LiveChallengeSession } from '../../types/communityTypes';
 import { challengeEngine } from '../../services/challenge/challengeEngine';
-import { verificationEngine, ExerciseRepAnalysis } from '../../services/challenge/verificationEngine';
+import {
+  buildEvidenceStoragePath,
+  uploadMediaToStorage,
+  validateMediaAsset,
+  SelectedMediaAsset,
+} from '../../services/community/mediaUpload';
 
 interface ActiveChallengeSessionModalProps {
   visible: boolean;
@@ -41,157 +38,150 @@ export default function ActiveChallengeSessionModal({
   onClose,
   onSessionComplete,
 }: ActiveChallengeSessionModalProps) {
-  const { theme, isDark } = useTheme();
+  const { theme } = useTheme();
+  const { user, isGuest } = useAuth();
 
-  // Session State
   const [session, setSession] = useState<LiveChallengeSession | null>(null);
-  const [isActive, setIsActive] = useState<boolean>(false);
-  const [elapsedSeconds, setElapsedSeconds] = useState<number>(0);
-  const [validReps, setValidReps] = useState<number>(0);
-  const [invalidReps, setInvalidReps] = useState<number>(0);
-  const [currentAngle, setCurrentAngle] = useState<number>(175);
-  const [phase, setPhase] = useState<'eccentric' | 'concentric' | 'lockout' | 'inflection'>('lockout');
-  const [formFeedback, setFormFeedback] = useState<string>('Ready in position');
-  const [formScore, setFormScore] = useState<number>(95);
-  const [distanceKm, setDistanceKm] = useState<number>(0.0);
+  const [measurement, setMeasurement] = useState('1');
+  const [evidenceAsset, setEvidenceAsset] = useState<SelectedMediaAsset | null>(null);
+  const [progress, setProgress] = useState(0);
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const abortRef = useRef<AbortController | null>(null);
 
-  const timerRef = useRef<any>(null);
+  const unit = challenge.objectives?.[0]?.unit || 'units';
+  const targetVal = challenge.objectives?.[0]?.target || 1;
+  const requiresEvidence = Boolean(challenge.isMonetary || challenge.verificationStrength === 'camera');
 
-  const isExercise = challenge.category === 'Fitness' || challenge.category === 'physical';
-  const targetReps = challenge.objectives?.[0]?.target || 25;
-  const unit = challenge.objectives?.[0]?.unit || (isExercise ? 'reps' : 'mins');
-
-  // Initialize or reset session when opened
   useEffect(() => {
     if (visible) {
+      setError(null);
+      setEvidenceAsset(null);
+      setProgress(0);
+      setMeasurement(String(targetVal));
       challengeEngine
         .startSession(
           challenge.id,
           challenge.objectives?.[0]?.id || 'obj_1',
-          challenge.verificationType || 'camera',
-          targetReps,
-          'active_participant'
+          requiresEvidence ? 'evidence' : (challenge.verificationType || 'self_reported'),
+          targetVal,
+          user?.id || 'guest'
         )
-        .then((newSession) => {
-          setSession(newSession);
-          setIsActive(true);
-          setElapsedSeconds(0);
-          setValidReps(0);
-          setInvalidReps(0);
-          setDistanceKm(0.0);
-          setFormFeedback('AI Pose Tracking Activated');
-        });
+        .then((newSession) => setSession(newSession))
+        .catch((err) => setError(err?.message || 'Unable to start session.'));
     } else {
-      if (timerRef.current) clearInterval(timerRef.current);
-      setIsActive(false);
+      abortRef.current?.abort();
     }
   }, [visible]);
 
-  // Elapsed timer tick
-  useEffect(() => {
-    if (isActive) {
-      timerRef.current = setInterval(() => {
-        setElapsedSeconds((prev) => prev + 1);
-        if (!isExercise) {
-          // Increment subtle simulated distance for run/walk challenges
-          setDistanceKm((prev) => parseFloat((prev + 0.003).toFixed(3)));
-        }
-      }, 1000);
-    } else if (timerRef.current) {
-      clearInterval(timerRef.current);
+  const handlePickEvidence = async (useCamera: boolean) => {
+    setError(null);
+    const perm = useCamera
+      ? await ImagePicker.requestCameraPermissionsAsync()
+      : await ImagePicker.requestMediaLibraryPermissionsAsync();
+
+    if (!perm.granted) {
+      Alert.alert('Permission Required', 'Allow camera or photo library access to submit evidence.');
+      return;
     }
-    return () => {
-      if (timerRef.current) clearInterval(timerRef.current);
-    };
-  }, [isActive, isExercise]);
 
-  const formatTimer = (totalSecs: number) => {
-    const mins = Math.floor(totalSecs / 60);
-    const secs = totalSecs % 60;
-    return `${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
-  };
+    const res = useCamera
+      ? await ImagePicker.launchCameraAsync({ mediaTypes: ['images', 'videos'], quality: 0.85, videoMaxDuration: 60 })
+      : await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images', 'videos'], quality: 0.85, videoMaxDuration: 60 });
 
-  /**
-   * Evaluates simulated rep angle changes (representing pose landmark updates)
-   */
-  const handlePerformRep = (exerciseType: 'squat' | 'push_up' = 'squat') => {
-    if (!isActive) return;
-
-    // Simulate standard movement arc: descent (deep angle) then ascent
-    const deepAngle = exerciseType === 'squat' ? 82 : 75; // Passing proper depth
-    setCurrentAngle(deepAngle);
-
-    const analysis: ExerciseRepAnalysis = verificationEngine.evaluateExerciseRep(
-      exerciseType,
-      deepAngle,
-      phase
-    );
-
-    setPhase(analysis.currentPhase);
-    setFormScore(analysis.formScore);
-    setFormFeedback(analysis.formFeedback);
-
-    // Complete the rep
-    setTimeout(() => {
-      setCurrentAngle(175);
-      setPhase('lockout');
-      if (analysis.isValid) {
-        const nextValid = validReps + 1;
-        setValidReps(nextValid);
-        setFormFeedback('Rep counted! Clean form');
-        if (session) {
-          challengeEngine.updateSessionReps(session.id, nextValid, invalidReps, analysis.formScore);
-        }
-      } else {
-        const nextInvalid = invalidReps + 1;
-        setInvalidReps(nextInvalid);
-        setFormFeedback('Partial rep: Increase range of motion');
-        if (session) {
-          challengeEngine.updateSessionReps(session.id, validReps, nextInvalid, analysis.formScore);
-        }
+    if (!res.canceled && res.assets?.[0]) {
+      const a = res.assets[0];
+      const isVideo = a.type === 'video';
+      const mapped: SelectedMediaAsset = {
+        localUri: a.uri,
+        mediaType: isVideo ? 'video' : 'image',
+        mimeType: a.mimeType || (isVideo ? 'video/mp4' : 'image/jpeg'),
+        fileName: a.fileName || (isVideo ? `evidence_${Date.now()}.mp4` : `evidence_${Date.now()}.jpg`),
+        fileSize: a.fileSize || 0,
+        durationSec: typeof a.duration === 'number' ? Math.round(a.duration / 1000) : null,
+      };
+      try {
+        validateMediaAsset(mapped);
+        setEvidenceAsset(mapped);
+      } catch (err: any) {
+        setError(err?.message || 'Invalid evidence file.');
       }
-    }, 450);
+    }
   };
 
-  const handleFinishSession = () => {
+  const handleSubmit = async () => {
     if (!session) return;
-    setIsActive(false);
+    const numericValue = Number(measurement);
+    if (!Number.isFinite(numericValue) || numericValue <= 0) {
+      setError('Enter a valid positive measurement.');
+      return;
+    }
 
-    challengeEngine.completeSession(session.id, validReps).then(() => {
-      // Session recorded; authoritative rewards are settled on challenge completion by the backend.
+    if (requiresEvidence && (!user?.id || isGuest)) {
+      setError('Sign in with an authenticated account to submit verified challenge evidence.');
+      return;
+    }
 
+    if (requiresEvidence && !evidenceAsset) {
+      setError('Photo or video evidence is required for this challenge.');
+      return;
+    }
+
+    setSubmitting(true);
+    setError(null);
+    try {
+      if (evidenceAsset && user?.id && !isGuest) {
+        const controller = new AbortController();
+        abortRef.current = controller;
+        const path = buildEvidenceStoragePath({
+          userId: user.id,
+          sessionId: session.id,
+          fileName: evidenceAsset.fileName,
+          mimeType: evidenceAsset.mimeType,
+        });
+        await uploadMediaToStorage({
+          bucket: 'challenge-evidence',
+          storagePath: path,
+          asset: evidenceAsset,
+          userId: user.id,
+          signal: controller.signal,
+          onProgress: setProgress,
+        });
+      }
+
+      const submittedStatus = evidenceAsset ? 'pending_review' : 'submitted';
       const completedSession: LiveChallengeSession = {
         ...session,
-        measurementValue: validReps,
-        repsValid: validReps,
-        repsInvalid: invalidReps,
-        status: 'verified',
+        measurementValue: numericValue,
+        status: submittedStatus as any,
         completedAt: new Date().toISOString(),
       };
 
       onSessionComplete(completedSession);
       Alert.alert(
-        'Session Verified & Logged!',
-        `Great effort! ${validReps} verified reps completed with ${formScore}% form accuracy.\n+60 Nura Points & +150 XP awarded!`,
-        [{ text: 'Continue', onPress: onClose }]
+        evidenceAsset ? 'Evidence Submitted for Review' : 'Self-Reported Session Logged',
+        evidenceAsset
+          ? 'Your evidence has been uploaded privately and is pending reviewer verification. Rewards are issued only after server approval.'
+          : 'Logged as self-reported. Self-reported entries do not unlock financial rewards.',
+        [{ text: 'Done', onPress: onClose }]
       );
-    });
+    } catch (err: any) {
+      setError(err?.message || 'Submission failed.');
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return (
     <Modal visible={visible} animationType="slide" transparent={false} onRequestClose={onClose}>
       <SafeAreaView style={[styles.container, { backgroundColor: theme.background }]}>
-        {/* Top Header */}
         <View style={[styles.header, { borderBottomColor: theme.borderSubtle }]}>
           <View style={{ flex: 1 }}>
-            <View style={styles.verifiedHeaderBadge}>
-              <ShieldCheck size={14} color="#16a34a" />
-              <Text style={styles.verifiedBadgeText}>
-                {challenge.verificationStrength === 'camera' ? 'Camera Verified Pose AI' : 'Live Verified Session'}
-              </Text>
-            </View>
             <Text style={[styles.title, { color: theme.textPrimary }]} numberOfLines={1}>
               {challenge.title}
+            </Text>
+            <Text style={[styles.subtitle, { color: theme.textSecondary }]}>
+              {requiresEvidence ? 'Evidence Verification Required' : 'Self-Reported Check-In'}
             </Text>
           </View>
           <TouchableOpacity onPress={onClose} style={[styles.closeBtn, { backgroundColor: theme.surfaceElevated }]}>
@@ -200,355 +190,132 @@ export default function ActiveChallengeSessionModal({
         </View>
 
         <ScrollView contentContainerStyle={styles.content}>
-          {/* Main Visual Viewport */}
-          <View style={[styles.viewportCard, { backgroundColor: isDark ? '#090d16' : '#0f172a' }]}>
-            {/* Overlay Status Bar */}
-            <View style={styles.viewportHeader}>
-              <View style={styles.liveIndicatorWrap}>
-                <View style={[styles.liveDot, { backgroundColor: isActive ? '#ef4444' : '#64748b' }]} />
-                <Text style={styles.liveText}>{isActive ? 'LIVE RECORDING' : 'PAUSED'}</Text>
-              </View>
-              <View style={styles.timerBadge}>
-                <Text style={styles.timerText}>{formatTimer(elapsedSeconds)}</Text>
-              </View>
-            </View>
-
-            {/* Pose Skeleton Wireframe Visualizer */}
-            <View style={styles.skeletonContainer}>
-              <Camera size={38} color="#38bdf8" style={styles.cameraIconBg} />
-
-              {/* Graphical Angle Ring */}
-              <View style={styles.angleGraphicCircle}>
-                <Text style={styles.angleDegreesText}>{currentAngle}°</Text>
-                <Text style={styles.angleSubtext}>
-                  {phase === 'eccentric' ? 'DESCENT' : phase === 'concentric' ? 'ASCENT' : 'LOCKOUT'}
-                </Text>
-              </View>
-
-              <Text style={styles.formFeedbackPrompt}>{formFeedback}</Text>
-            </View>
-
-            {/* Metrics Bar at bottom of viewport */}
-            <View style={styles.viewportFooter}>
-              <View style={styles.metricItem}>
-                <Text style={styles.metricLabel}>VERIFIED</Text>
-                <Text style={[styles.metricValue, { color: '#22c55e' }]}>{validReps}</Text>
-              </View>
-              <View style={styles.metricDivider} />
-              <View style={styles.metricItem}>
-                <Text style={styles.metricLabel}>INVALID</Text>
-                <Text style={[styles.metricValue, { color: '#f87171' }]}>{invalidReps}</Text>
-              </View>
-              <View style={styles.metricDivider} />
-              <View style={styles.metricItem}>
-                <Text style={styles.metricLabel}>FORM</Text>
-                <Text style={[styles.metricValue, { color: '#38bdf8' }]}>{formScore}%</Text>
-              </View>
-              <View style={styles.metricDivider} />
-              <View style={styles.metricItem}>
-                <Text style={styles.metricLabel}>TARGET</Text>
-                <Text style={[styles.metricValue, { color: '#ffffff' }]}>{targetReps}</Text>
-              </View>
-            </View>
+          <View style={styles.infoBox}>
+            <Info size={16} color="#0369a1" />
+            <Text style={styles.infoText}>
+              Camera Pose Detection and automatic distance simulation are disabled. Submit real photo/video evidence for verified challenges, or an honest self-report for free challenges.
+            </Text>
           </View>
 
-          {/* Real-time Guidance Card */}
-          <View style={[styles.guidanceCard, { backgroundColor: theme.surfaceElevated, borderColor: theme.borderSubtle }]}>
-            <View style={styles.guidanceHeader}>
-              <Activity size={18} color="#16a34a" />
-              <Text style={[styles.guidanceTitle, { color: theme.textPrimary }]}>Movement Form & Integrity</Text>
+          {error ? (
+            <View style={styles.errorBox}>
+              <ShieldAlert size={16} color="#dc2626" />
+              <Text style={styles.errorText}>{error}</Text>
             </View>
-            <Text style={[styles.guidanceBody, { color: theme.textSecondary }]}>
-              Position your phone 2 meters away at hip level. Maintain full range of motion. Each rep is certified via real-time geometric landmark analysis.
-            </Text>
+          ) : null}
 
-            {/* Quick Demo / Manual Action for testing */}
-            <TouchableOpacity
-              style={[styles.repActionBtn, { backgroundColor: theme.accentDeep }]}
-              onPress={() => handlePerformRep('squat')}
-              activeOpacity={0.85}
-            >
-              <Zap size={18} color="#ffffff" />
-              <Text style={styles.repActionBtnText}>Detect & Complete Rep</Text>
+          <Text style={[styles.label, { color: theme.textPrimary }]}>
+            Completed {unit} (Target: {targetVal})
+          </Text>
+          <TextInput
+            style={[styles.input, { color: theme.textPrimary, borderColor: theme.borderSubtle }]}
+            keyboardType="numeric"
+            value={measurement}
+            onChangeText={setMeasurement}
+          />
+
+          <View style={styles.row}>
+            <TouchableOpacity style={styles.mediaBtn} onPress={() => handlePickEvidence(true)}>
+              <Camera size={16} color="#0f172a" />
+              <Text style={styles.mediaBtnText}>Take Photo/Video</Text>
+            </TouchableOpacity>
+            <TouchableOpacity style={styles.mediaBtn} onPress={() => handlePickEvidence(false)}>
+              <UploadCloud size={16} color="#0f172a" />
+              <Text style={styles.mediaBtnText}>Choose File</Text>
             </TouchableOpacity>
           </View>
 
-          {/* Rewards Preview */}
-          <View style={[styles.rewardCard, { backgroundColor: `${theme.accent}12`, borderColor: `${theme.accent}30` }]}>
-            <Award size={20} color={theme.accent} />
-            <View style={{ flex: 1, marginLeft: 12 }}>
-              <Text style={[styles.rewardTitle, { color: theme.textPrimary }]}>Verified Challenge Stakes</Text>
-              <Text style={[styles.rewardSubtitle, { color: theme.textSecondary }]}>
-                Completing this session advances your rank on the leaderboard and unlocks daily completion points.
-              </Text>
+          {evidenceAsset ? (
+            <View style={styles.previewBox}>
+              {evidenceAsset.mediaType === 'image' ? (
+                <Image source={{ uri: evidenceAsset.localUri }} style={styles.previewImg} />
+              ) : (
+                <Text style={styles.previewText}>Video attached: {evidenceAsset.fileName}</Text>
+              )}
             </View>
-          </View>
+          ) : null}
+
+          {submitting && progress > 0 ? (
+            <Text style={styles.progressText}>Uploading evidence… {Math.round(progress * 100)}%</Text>
+          ) : null}
+
+          <TouchableOpacity style={styles.submitBtn} onPress={handleSubmit} disabled={submitting}>
+            {submitting ? (
+              <ActivityIndicator color="#ffffff" />
+            ) : (
+              <View style={styles.btnRow}>
+                <CheckCircle2 size={18} color="#ffffff" />
+                <Text style={styles.submitBtnText}>
+                  {evidenceAsset ? 'Submit Evidence for Review' : 'Submit Self-Report'}
+                </Text>
+              </View>
+            )}
+          </TouchableOpacity>
         </ScrollView>
-
-        {/* Footer Actions */}
-        <View style={[styles.footer, { borderTopColor: theme.borderSubtle, backgroundColor: theme.surfaceElevated }]}>
-          <TouchableOpacity
-            style={[styles.pauseBtn, { borderColor: theme.borderSubtle }]}
-            onPress={() => setIsActive(!isActive)}
-            activeOpacity={0.8}
-          >
-            {isActive ? <Pause size={20} color={theme.textPrimary} /> : <Play size={20} color={theme.textPrimary} />}
-            <Text style={[styles.pauseBtnText, { color: theme.textPrimary }]}>{isActive ? 'Pause' : 'Resume'}</Text>
-          </TouchableOpacity>
-
-          <TouchableOpacity
-            style={[styles.finishBtn, { backgroundColor: '#16a34a' }]}
-            onPress={handleFinishSession}
-            activeOpacity={0.88}
-          >
-            <CheckCircle2 size={20} color="#ffffff" />
-            <Text style={styles.finishBtnText}>Finish & Verify</Text>
-          </TouchableOpacity>
-        </View>
       </SafeAreaView>
     </Modal>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-  },
+  container: { flex: 1 },
   header: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: 20,
-    paddingVertical: 14,
+    padding: 16,
     borderBottomWidth: 1,
   },
-  verifiedHeaderBadge: {
+  title: { fontSize: 17, fontWeight: '700' },
+  subtitle: { fontSize: 12, marginTop: 2 },
+  closeBtn: { padding: 8, borderRadius: 20 },
+  content: { padding: 16, gap: 14 },
+  infoBox: {
     flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    marginBottom: 4,
-  },
-  verifiedBadgeText: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: '#16a34a',
-    textTransform: 'uppercase',
-  },
-  title: {
-    fontSize: 18,
-    fontWeight: '800',
-  },
-  closeBtn: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  content: {
-    padding: 20,
-    paddingBottom: 40,
-  },
-  viewportCard: {
-    borderRadius: 24,
-    height: 380,
-    overflow: 'hidden',
-    position: 'relative',
-    justifyContent: 'space-between',
-    padding: 16,
-    borderWidth: 1,
-    borderColor: '#334155',
-  },
-  viewportHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  liveIndicatorWrap: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: 'rgba(0,0,0,0.6)',
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: 14,
-    gap: 6,
-  },
-  liveDot: {
-    width: 8,
-    height: 8,
-    borderRadius: 4,
-  },
-  liveText: {
-    color: '#ffffff',
-    fontSize: 11,
-    fontWeight: '800',
-    letterSpacing: 0.5,
-  },
-  timerBadge: {
-    backgroundColor: 'rgba(0,0,0,0.6)',
-    paddingHorizontal: 12,
-    paddingVertical: 5,
-    borderRadius: 14,
-  },
-  timerText: {
-    color: '#38bdf8',
-    fontSize: 14,
-    fontWeight: '700',
-    fontVariant: ['tabular-nums'],
-  },
-  skeletonContainer: {
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  cameraIconBg: {
-    opacity: 0.2,
-    marginBottom: 12,
-  },
-  angleGraphicCircle: {
-    width: 140,
-    height: 140,
-    borderRadius: 70,
-    borderWidth: 4,
-    borderColor: '#38bdf8',
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: 'rgba(56, 189, 248, 0.08)',
-  },
-  angleDegreesText: {
-    color: '#ffffff',
-    fontSize: 34,
-    fontWeight: '900',
-  },
-  angleSubtext: {
-    color: '#94a3b8',
-    fontSize: 11,
-    fontWeight: '700',
-    marginTop: 2,
-    letterSpacing: 1,
-  },
-  formFeedbackPrompt: {
-    color: '#f8fafc',
-    fontSize: 14,
-    fontWeight: '600',
-    marginTop: 16,
-    textAlign: 'center',
-    backgroundColor: 'rgba(15, 23, 42, 0.75)',
-    paddingHorizontal: 16,
-    paddingVertical: 6,
-    borderRadius: 16,
-  },
-  viewportFooter: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-around',
-    backgroundColor: 'rgba(0,0,0,0.65)',
-    paddingVertical: 10,
-    borderRadius: 16,
-  },
-  metricItem: {
-    alignItems: 'center',
-  },
-  metricLabel: {
-    color: '#94a3b8',
-    fontSize: 10,
-    fontWeight: '700',
-    letterSpacing: 0.5,
-    marginBottom: 2,
-  },
-  metricValue: {
-    fontSize: 18,
-    fontWeight: '900',
-  },
-  metricDivider: {
-    width: 1,
-    height: 24,
-    backgroundColor: '#334155',
-  },
-  guidanceCard: {
-    marginTop: 16,
-    borderRadius: 20,
-    padding: 18,
-    borderWidth: 1,
-  },
-  guidanceHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
     gap: 8,
-    marginBottom: 8,
+    backgroundColor: '#f0f9ff',
+    padding: 12,
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: '#bae6fd',
   },
-  guidanceTitle: {
-    fontSize: 15,
-    fontWeight: '700',
-  },
-  guidanceBody: {
-    fontSize: 13,
-    lineHeight: 18,
-    marginBottom: 16,
-  },
-  repActionBtn: {
+  infoText: { flex: 1, fontSize: 12, color: '#0369a1', lineHeight: 17 },
+  errorBox: {
     flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
     gap: 8,
-    paddingVertical: 12,
-    borderRadius: 14,
-  },
-  repActionBtnText: {
-    color: '#ffffff',
-    fontSize: 14,
-    fontWeight: '700',
-  },
-  rewardCard: {
-    marginTop: 14,
-    borderRadius: 18,
-    padding: 16,
-    flexDirection: 'row',
-    alignItems: 'center',
+    backgroundColor: '#fef2f2',
+    padding: 12,
+    borderRadius: 10,
     borderWidth: 1,
+    borderColor: '#fecaca',
   },
-  rewardTitle: {
-    fontSize: 14,
-    fontWeight: '700',
-    marginBottom: 2,
-  },
-  rewardSubtitle: {
-    fontSize: 12,
-    lineHeight: 16,
-  },
-  footer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-    paddingHorizontal: 20,
-    paddingVertical: 14,
-    borderTopWidth: 1,
-  },
-  pauseBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 6,
-    paddingVertical: 14,
-    paddingHorizontal: 18,
-    borderRadius: 16,
-    borderWidth: 1,
-  },
-  pauseBtnText: {
-    fontSize: 15,
-    fontWeight: '700',
-  },
-  finishBtn: {
+  errorText: { flex: 1, fontSize: 13, color: '#dc2626' },
+  label: { fontSize: 14, fontWeight: '700' },
+  input: { borderWidth: 1, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 10, fontSize: 15 },
+  row: { flexDirection: 'row', gap: 10 },
+  mediaBtn: {
     flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 8,
+    gap: 6,
+    paddingVertical: 12,
+    borderRadius: 10,
+    backgroundColor: '#f1f5f9',
+    borderWidth: 1,
+    borderColor: '#cbd5e1',
+  },
+  mediaBtnText: { fontSize: 13, fontWeight: '600', color: '#0f172a' },
+  previewBox: { padding: 10, borderRadius: 10, backgroundColor: '#f1f5f9' },
+  previewImg: { width: '100%', height: 180, borderRadius: 8 },
+  previewText: { fontSize: 13, color: '#334155', fontWeight: '500' },
+  progressText: { fontSize: 12, color: '#15803d', fontWeight: '600' },
+  submitBtn: {
+    backgroundColor: '#16a34a',
     paddingVertical: 14,
-    borderRadius: 16,
+    borderRadius: 12,
+    alignItems: 'center',
   },
-  finishBtnText: {
-    color: '#ffffff',
-    fontSize: 16,
-    fontWeight: '800',
-  },
+  btnRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  submitBtnText: { color: '#ffffff', fontWeight: '700', fontSize: 15 },
 });

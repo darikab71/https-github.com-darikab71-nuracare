@@ -18,6 +18,13 @@ import MaintenanceScreen from '../src/components/system/MaintenanceScreen';
 import ForceUpdateScreen from '../src/components/system/ForceUpdateScreen';
 import ConnectivityBanner from '../src/components/system/ConnectivityBanner';
 import { analytics } from '../src/services/analytics';
+import * as Notifications from 'expo-notifications';
+import {
+  initializeNotificationHandler,
+  subscribeToPushTokenRefresh,
+} from '../src/services/notifications/notificationScheduler';
+
+initializeNotificationHandler();
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
 
@@ -41,7 +48,7 @@ async function checkOTAUpdate() {
 function InnerLayout() {
   const { theme } = useTheme();
   const { maybeStartFirstVisitTour } = useTour();
-  const { user, loading: authLoading } = useAuth();
+  const { user, loading: authLoading, oauthLoading } = useAuth();
   const { user: storeUser } = useAuthStore();
   const currentUser = user || storeUser;
   const { profile, loading: profileLoading } = useProfile();
@@ -80,15 +87,32 @@ function InnerLayout() {
     }
     prepare();
 
-    return () => clearTimeout(splashFailsafe);
+    const responseSub = Notifications.addNotificationResponseReceivedListener((response) => {
+      const route = response?.notification?.request?.content?.data?.route;
+      if (typeof route === 'string' && route.startsWith('/')) {
+        router.push(route as any);
+      } else {
+        router.push('/notifications');
+      }
+    });
+
+    return () => {
+      clearTimeout(splashFailsafe);
+      responseSub.remove();
+    };
   }, []);
 
   useEffect(() => {
-    if (!isReady || authLoading) return;
+    if (!user?.id || String(user.id).startsWith('guest_')) return;
+    return subscribeToPushTokenRefresh(user.id);
+  }, [user?.id]);
+
+  useEffect(() => {
+    if (!isReady || authLoading || oauthLoading) return;
 
     const rootSegment = (segments as string[])[0];
-    // If on the entry point / index route, let index.tsx handle initial redirection cleanly
-    if (!rootSegment || rootSegment === 'index') {
+    // If on the entry point / index route or OAuth callback, wait
+    if (!rootSegment || rootSegment === 'index' || (rootSegment === 'auth' && (segments as string[])[1] === 'callback')) {
       return;
     }
 
@@ -163,6 +187,8 @@ function InnerLayout() {
         <Stack.Screen name="permissions-management" options={{ headerShown: false }} />
         <Stack.Screen name="delete-account" options={{ headerShown: false }} />
         <Stack.Screen name="legal" options={{ headerShown: false }} />
+        <Stack.Screen name="notifications" options={{ headerShown: false }} />
+        <Stack.Screen name="auth/callback" options={{ headerShown: false }} />
         <Stack.Screen name="discovery" options={{ headerShown: false }} />
         <Stack.Screen name="checkin-modal" options={{ presentation: 'modal', headerShown: false }} />
         <Stack.Screen name="subscription" options={{ presentation: 'modal', headerShown: false }} />

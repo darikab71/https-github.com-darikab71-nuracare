@@ -22,11 +22,17 @@ const mmkvStorageAdapter = {
   },
 };
 
+export const isSupabaseConfigured =
+  Boolean(supabaseUrl) &&
+  Boolean(supabaseAnonKey) &&
+  !supabaseUrl.includes('placeholder.supabase.co');
+
 export const supabase = createClient(supabaseUrl || '', supabaseAnonKey || '', {
   auth: {
     storage: mmkvStorageAdapter,
     autoRefreshToken: true,
     persistSession: true,
-    detectSessionInUrl: false, // Not needed in React Native
+    detectSessionInUrl: false, // Handled explicitly via Expo Linking + exchangeCodeForSession
+    flowType: 'pkce',
   },
 });
