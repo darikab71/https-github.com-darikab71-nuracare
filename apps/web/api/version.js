@@ -8,7 +8,7 @@
  */
 export const config = { runtime: 'edge' };
 
-const DEFAULT_REPO = 'darikab71/https-github.com-darikab71-nuracare';
+const DEFAULT_REPO = 'markova-technologies/nuracare';
 
 const CORS_HEADERS = {
   'Access-Control-Allow-Origin': '*',
