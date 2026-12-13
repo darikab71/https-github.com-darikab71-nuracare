@@ -3,9 +3,12 @@
     "name": "Nura",
     "slug": "nuracare",
     "scheme": "nuracare",
-    "version": "1.0.3",
+    "version": "1.1.0",
     "runtimeVersion": {
       "policy": "appVersion"
+    },
+    "updates": {
+      "url": "https://u.expo.dev/c8ef278f-9fa4-426b-b682-73785a5bea8d"
     },
     "icon": "./assets/images/icon.png",
     "owner": "darikab71",
