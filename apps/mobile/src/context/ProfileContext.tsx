@@ -46,41 +46,42 @@ export function ProfileProvider({ children }: { children: React.ReactNode }) {
     }
 
     async function fetchProfile() {
+      const uid = currentUser.id;
       setLoading(true);
       const { data, error } = await supabase
         .from('profiles')
         .select('*')
-        .eq('id', user.id)
+        .eq('id', uid)
         .single();
       
       if (data) {
-        const fastingMode = storage.getString(`fastingMode_${user.id}`) || 'None';
-        const culturalHeritage = storage.getString(`culturalHeritage_${user.id}`) || 'Global';
-        const langPref = storage.getString(`langPref_${user.id}`) || 'English';
+        const fastingMode = storage.getString(`fastingMode_${uid}`) || 'None';
+        const culturalHeritage = storage.getString(`culturalHeritage_${uid}`) || 'Global';
+        const langPref = storage.getString(`langPref_${uid}`) || 'English';
         setProfileState({ ...data, medicalNotes: data.medical_notes, fastingMode, culturalHeritage, langPref });
       } else if (error && error.code === 'PGRST116') {
         const { data: newProfile } = await supabase
           .from('profiles')
-          .upsert({ id: user.id, name: user.user_metadata?.full_name || '', updated_at: new Date() })
+          .upsert({ id: uid, name: currentUser.user_metadata?.full_name || currentUser.name || '', updated_at: new Date() })
           .select()
           .single();
         if (newProfile) {
-          const fastingMode = storage.getString(`fastingMode_${user.id}`) || 'None';
-          const culturalHeritage = storage.getString(`culturalHeritage_${user.id}`) || 'Global';
-          const langPref = storage.getString(`langPref_${user.id}`) || 'English';
+          const fastingMode = storage.getString(`fastingMode_${uid}`) || 'None';
+          const culturalHeritage = storage.getString(`culturalHeritage_${uid}`) || 'Global';
+          const langPref = storage.getString(`langPref_${uid}`) || 'English';
           setProfileState({ ...newProfile, medicalNotes: newProfile.medical_notes, fastingMode, culturalHeritage, langPref });
         } else {
-          setProfileState({ id: user.id, name: user.user_metadata?.full_name || '', _fallback: true });
+          setProfileState({ id: uid, name: currentUser.user_metadata?.full_name || '', _fallback: true, _needsOnboarding: true });
         }
       } else {
-        console.error("Error fetching profile", error);
-        setProfileState({ id: user.id, name: user.user_metadata?.full_name || '', _fallback: true });
+        console.error('Error fetching profile', error);
+        setProfileState({ id: uid, name: currentUser.user_metadata?.full_name || '', _fetchError: true });
       }
       setLoading(false);
     }
 
     fetchProfile();
-  }, [user]);
+  }, [currentUser?.id]);
 
   const setProfile = async (updates: any) => {
     if (!user) return;

@@ -17,14 +17,15 @@ import { router } from 'expo-router';
 import FloatingNatureBackground from '../../src/components/ambient/FloatingNatureBackground';
 
 export default function LoginScreen() {
-  const { signInWithEmail, signUpWithEmail, signInWithGoogle, setGuestUser } = useAuth();
-  const { setUser } = useAuthStore();
+  const { signInWithEmail, signUpWithEmail, signInWithGoogle, setGuestUser, oauthLoading, authError, clearAuthError } = useAuth();
   const [isSignUp, setIsSignUp] = useState(false);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [name, setName] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const activeError = error || authError;
+  const isBusy = loading || oauthLoading;
 
   const handleSubmit = async () => {
     if (!email || !password || (isSignUp && !name)) {
@@ -48,28 +49,25 @@ export default function LoginScreen() {
   };
 
   const handleGoogle = async () => {
-    setLoading(true);
+    if (isBusy) return;
     setError(null);
+    clearAuthError();
     try {
       await signInWithGoogle();
     } catch (e: any) {
       setError(e.message || 'Google Sign-In failed');
-    } finally {
-      setLoading(false);
     }
   };
 
-  // Instant guest preview mode for smooth evaluation
+  // Instant guest preview mode for smooth evaluation (strictly local, non-Supabase)
   const handleGuestPreview = () => {
+    if (isBusy) return;
     const guestData = {
       id: 'guest_' + Date.now(),
       name: 'Guest Explorer',
       fastingMode: 'Orthodox Christian (Tsom)',
     };
-    setUser(guestData);
-    if (setGuestUser) {
-      setGuestUser(guestData);
-    }
+    setGuestUser(guestData);
     router.replace('/(tabs)');
   };
 
@@ -98,9 +96,9 @@ export default function LoginScreen() {
 
           {/* Aesthetic Glassmorphic Card */}
           <View style={styles.card}>
-            {error && (
+            {activeError && (
               <View style={styles.errorBox}>
-                <Text style={styles.errorText}>{error}</Text>
+                <Text style={styles.errorText}>{activeError}</Text>
               </View>
             )}
 
@@ -157,7 +155,7 @@ export default function LoginScreen() {
             <TouchableOpacity
               style={styles.primaryBtn}
               onPress={handleSubmit}
-              disabled={loading}
+              disabled={isBusy}
               activeOpacity={0.85}
             >
               {loading ? (
@@ -182,10 +180,17 @@ export default function LoginScreen() {
             <TouchableOpacity
               style={styles.googleBtn}
               onPress={handleGoogle}
-              disabled={loading}
+              disabled={isBusy}
               activeOpacity={0.85}
             >
-              <Text style={styles.googleBtnText}>Continue with Google</Text>
+              {oauthLoading ? (
+                <View style={styles.btnRow}>
+                  <ActivityIndicator size="small" color="#0f172a" />
+                  <Text style={styles.googleBtnText}>Completing Google Sign-In…</Text>
+                </View>
+              ) : (
+                <Text style={styles.googleBtnText}>Continue with Google</Text>
+              )}
             </TouchableOpacity>
 
             {/* Toggle Sign Up / Sign In */}
