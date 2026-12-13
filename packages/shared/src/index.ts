@@ -3,3 +3,16 @@ export { getCheckins, saveCheckin, computeBurnoutRisk, computeWellnessScore, com
 export { getDiscoveryFeed, getAvailableTags } from './discoveryEngine';
 export { TSOM_TYPES, isFastingToday, getCurrentFastName, isRamadanActive, checkGlycemicSpikeRisk } from './ethiopianCalendar';
 export { discoveryData, getDailyTip } from './data/discoveryData';
+export {
+  VERIFICATION_CAPABILITIES,
+  canTransitionVerificationState,
+  calculateChallengePrizeSplit,
+  isMethodAllowedForChallenge,
+} from './verificationEngine';
+export type {
+  VerificationState,
+  VerificationMethod,
+  VerificationActor,
+  VerificationCapability,
+  PrizeSplit,
+} from './verificationEngine';
