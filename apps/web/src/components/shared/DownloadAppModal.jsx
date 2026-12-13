@@ -3,8 +3,8 @@ import * as Icons from 'lucide-react';
 import { showToast } from '@/lib/utils';
 
 // NuraCare Standalone Release Download
-const DEFAULT_VERSION = '1.0.15';
-const GITHUB_REPO = 'markova-technologies/nuracare';
+const DEFAULT_VERSION = '1.0.16';
+const GITHUB_REPO = 'darikab71/https-github.com-darikab71-nuracare';
 const DEFAULT_APK_URL = '/api/download';
 
 export default function DownloadAppModal({ isOpen = true, onClose }) {
@@ -30,7 +30,7 @@ export default function DownloadAppModal({ isOpen = true, onClose }) {
               appVersion: data.appVersion,
               downloadUrl: data.downloadUrl || DEFAULT_APK_URL,
               apkFileName: data.apkFileName || `NuraCare-v${data.appVersion}.apk`,
-              sizeBytes: data.sizeBytes || 0
+              sizeBytes: data.fileSize || data.sizeBytes || 0
             });
           }
         })

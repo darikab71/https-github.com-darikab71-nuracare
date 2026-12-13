@@ -27,12 +27,12 @@ const DEFAULT_CONFIG = {
   minSupportedAppVersion: '1.0.0',
   environment: 'production',
   updateManifest: {
-    latestVersion: '1.0.14',
-    latestVersionCode: 17,
+    latestVersion: '1.0.16',
+    latestVersionCode: 19,
     minSupportedVersionCode: 1,
     updateRequired: false,
     downloadUrl: 'https://nuracare.pro.et/api/download',
-    releaseNotes: 'NuraCare v1.0.14: Hardened Chapa payment ledger, live telemetry & wearables sync, real biometric dashboards, and universal Android compatibility.',
+    releaseNotes: 'NuraCare v1.0.16: Google OAuth PKCE fix, real media upload & playback, server-authoritative challenge verification, notifications, user identity management, and PUBG-style APK updater.',
   },
   home: {
     greetingFormat: 'time_adaptive',
