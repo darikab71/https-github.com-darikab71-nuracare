@@ -80,13 +80,33 @@ export function AuthProvider({ children }) {
     if (error) console.error('Error signing in:', error);
   };
 
+  const updateEmail = async (newEmail) => {
+    const { data, error } = await supabase.auth.updateUser({ email: newEmail.trim() });
+    if (error) throw error;
+    if (data?.user) setUser(data.user);
+    return data;
+  };
+
+  const updatePassword = async (newPassword) => {
+    const { data, error } = await supabase.auth.updateUser({ password: newPassword });
+    if (error) throw error;
+    return data;
+  };
+
+  const refreshUser = async () => {
+    const { data, error } = await supabase.auth.getUser();
+    if (error) throw error;
+    if (data?.user) setUser(data.user);
+    return data?.user ?? null;
+  };
+
   const signOut = async () => {
     const { error } = await supabase.auth.signOut();
     if (error) console.error('Error signing out:', error);
   };
 
   return (
-    <AuthContext.Provider value={{ user, signUpWithEmail, signInWithEmail, signInWithGoogle, signOut, loading }}>
+    <AuthContext.Provider value={{ user, signUpWithEmail, signInWithEmail, signInWithGoogle, updateEmail, updatePassword, refreshUser, signOut, loading }}>
       {children}
     </AuthContext.Provider>
   );

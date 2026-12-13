@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   View,
   Text,
@@ -8,7 +8,11 @@ import {
   TextInput,
   Alert,
   Platform,
+  Image,
+  ActivityIndicator,
+  Share,
 } from 'react-native';
+import * as ImagePicker from 'expo-image-picker';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { useAuthStore, useWellnessStore } from '../src/store';
@@ -42,7 +46,19 @@ import {
   Leaf,
   Droplets,
   Volume2,
+  Camera,
+  Trash2,
+  Mail,
+  KeyRound,
+  Download,
+  AlertCircle,
 } from 'lucide-react-native';
+import {
+  getAuthAccountSummary,
+  validatePersonalInfo,
+  validateEmailAddress,
+  validatePasswordChange,
+} from '@nuracare/shared';
 import { TSOM_TYPES } from '../src/lib/ethiopianCalendar';
 import ThemeSelectorModal from '../src/components/theme/ThemeSelectorModal';
 import { useTour } from '../src/context/TourContext';
@@ -55,8 +71,18 @@ export default function ProfileScreen() {
   const router = useRouter();
   const { user, setUser } = useAuthStore();
   const { setScore } = useWellnessStore();
-  const { profile, setProfile, clearProfile } = useProfile();
-  const { signOut } = useAuth();
+  const {
+    profile,
+    loading: profileLoading,
+    saving: profileSaving,
+    setProfile,
+    clearProfile,
+    uploadAvatar,
+    removeAvatar,
+  } = useProfile();
+  const { user: authUser, signOut, updateEmail, updatePassword } = useAuth();
+  const activeAuthUser = authUser || user;
+  const accountSummary = getAuthAccountSummary(activeAuthUser);
   const {
     theme,
     isDark,
@@ -72,14 +98,191 @@ export default function ProfileScreen() {
   
   const [showThemeModal, setShowThemeModal] = useState(false);
 
-  // Safe active profile with fallback
+  // Honest active profile without fabricated medical defaults
   const activeProfile = profile || {
-    name: user?.name || 'Nura Explorer',
-    age: 28,
-    conditions: ['Hypertension Prevention', 'Circadian Optimization'],
-    medications: 'Magnesium Glycinate 400mg, Vitamin D3 2000IU',
-    fastingMode: TSOM_TYPES.ORTHODOX,
-    medicalNotes: 'Baseline wellness assessment completed. Priority: Sleep rhythm & cardiovascular longevity.',
+    id: activeAuthUser?.id || '',
+    name: accountSummary.fallbackName,
+    username: null,
+    phoneNumber: null,
+    dateOfBirth: null,
+    avatarUrl: null,
+    country: null,
+    city: null,
+    age: null,
+    conditions: [],
+    medications: [],
+    fastingMode: TSOM_TYPES.NONE,
+    medicalNotes: '',
+  };
+
+  // Personal Information form state
+  const [editName, setEditName] = useState('');
+  const [editUsername, setEditUsername] = useState('');
+  const [editPhone, setEditPhone] = useState('');
+  const [editDob, setEditDob] = useState('');
+  const [editCountry, setEditCountry] = useState('');
+  const [editCity, setEditCity] = useState('');
+  const [personalMsg, setPersonalMsg] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
+  const [avatarBusy, setAvatarBusy] = useState(false);
+
+  // Account & Security form state
+  const [showEmailForm, setShowEmailForm] = useState(false);
+  const [newEmailInput, setNewEmailInput] = useState('');
+  const [showPasswordForm, setShowPasswordForm] = useState(false);
+  const [newPasswordInput, setNewPasswordInput] = useState('');
+  const [confirmPasswordInput, setConfirmPasswordInput] = useState('');
+  const [securityMsg, setSecurityMsg] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
+  const [securityBusy, setSecurityBusy] = useState(false);
+
+  useEffect(() => {
+    setEditName(activeProfile.name || accountSummary.fallbackName || '');
+    setEditUsername(activeProfile.username || '');
+    setEditPhone(activeProfile.phoneNumber || '');
+    setEditDob(activeProfile.dateOfBirth || '');
+    setEditCountry(activeProfile.country || '');
+    setEditCity(activeProfile.city || '');
+  }, [
+    profile?.id,
+    profile?.name,
+    profile?.username,
+    profile?.phoneNumber,
+    profile?.dateOfBirth,
+    profile?.country,
+    profile?.city,
+  ]);
+
+  const handleSavePersonalInfo = async () => {
+    setPersonalMsg(null);
+    const validation = validatePersonalInfo({
+      name: editName,
+      username: editUsername,
+      phoneNumber: editPhone,
+      dateOfBirth: editDob,
+      country: editCountry,
+      city: editCity,
+    });
+    if (!validation.valid) {
+      const firstErr = Object.values(validation.errors)[0];
+      setPersonalMsg({ type: 'error', text: firstErr });
+      return;
+    }
+    try {
+      await setProfile({
+        name: editName.trim(),
+        username: editUsername.trim() || null,
+        phoneNumber: editPhone.trim() || null,
+        dateOfBirth: editDob.trim() || null,
+        country: editCountry.trim() || null,
+        city: editCity.trim() || null,
+      });
+      setPersonalMsg({ type: 'success', text: 'Personal information saved.' });
+    } catch (err: any) {
+      setPersonalMsg({ type: 'error', text: err?.message || 'Unable to save personal information.' });
+    }
+  };
+
+  const handlePickAvatar = async () => {
+    if (accountSummary.isGuest) {
+      Alert.alert('Sign In Required', 'Sign in with an account to upload a profile picture.');
+      return;
+    }
+    const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
+    if (!perm.granted) {
+      Alert.alert('Permission Required', 'Allow photo library access to choose a profile picture.');
+      return;
+    }
+    const res = await ImagePicker.launchImageLibraryAsync({
+      mediaTypes: ['images'],
+      allowsEditing: true,
+      aspect: [1, 1],
+      quality: 0.8,
+    });
+    if (!res.canceled && res.assets?.[0]) {
+      setAvatarBusy(true);
+      setPersonalMsg(null);
+      try {
+        await uploadAvatar(res.assets[0]);
+        setPersonalMsg({ type: 'success', text: 'Profile picture updated.' });
+      } catch (err: any) {
+        setPersonalMsg({ type: 'error', text: err?.message || 'Failed to upload profile picture.' });
+      } finally {
+        setAvatarBusy(false);
+      }
+    }
+  };
+
+  const handleRemoveAvatar = async () => {
+    setAvatarBusy(true);
+    try {
+      await removeAvatar();
+      setPersonalMsg({ type: 'success', text: 'Profile picture removed.' });
+    } catch (err: any) {
+      setPersonalMsg({ type: 'error', text: err?.message || 'Unable to remove profile picture.' });
+    } finally {
+      setAvatarBusy(false);
+    }
+  };
+
+  const handleChangeEmail = async () => {
+    setSecurityMsg(null);
+    const err = validateEmailAddress(newEmailInput);
+    if (err) {
+      setSecurityMsg({ type: 'error', text: err });
+      return;
+    }
+    setSecurityBusy(true);
+    try {
+      await updateEmail(newEmailInput);
+      setSecurityMsg({
+        type: 'success',
+        text: 'Confirmation links sent. Check both your current and new email to complete the change.',
+      });
+      setShowEmailForm(false);
+      setNewEmailInput('');
+    } catch (e: any) {
+      setSecurityMsg({ type: 'error', text: e?.message || 'Unable to update email.' });
+    } finally {
+      setSecurityBusy(false);
+    }
+  };
+
+  const handleChangePassword = async () => {
+    setSecurityMsg(null);
+    const err = validatePasswordChange(newPasswordInput, confirmPasswordInput);
+    if (err) {
+      setSecurityMsg({ type: 'error', text: err });
+      return;
+    }
+    setSecurityBusy(true);
+    try {
+      await updatePassword(newPasswordInput);
+      setSecurityMsg({ type: 'success', text: 'Password updated successfully.' });
+      setShowPasswordForm(false);
+      setNewPasswordInput('');
+      setConfirmPasswordInput('');
+    } catch (e: any) {
+      setSecurityMsg({ type: 'error', text: e?.message || 'Unable to update password.' });
+    } finally {
+      setSecurityBusy(false);
+    }
+  };
+
+  const handleExportData = async () => {
+    const exportPayload = {
+      exportedAt: new Date().toISOString(),
+      account: {
+        id: activeAuthUser?.id || null,
+        email: accountSummary.email,
+        emailVerified: accountSummary.emailVerified,
+        provider: accountSummary.provider,
+        createdAt: accountSummary.createdAt,
+      },
+      profile: activeProfile,
+    };
+    await Share.share({
+      title: 'NuraCare Personal Data Export',
+      message: JSON.stringify(exportPayload, null, 2),
+    });
   };
 
   // Medication form state
@@ -95,8 +298,9 @@ export default function ProfileScreen() {
         text: 'Sign Out',
         style: 'destructive',
         onPress: async () => {
+          const uid = activeAuthUser?.id ? String(activeAuthUser.id) : null;
           clearProfile();
-          clearProfileStorage();
+          clearProfileStorage(uid);
           setUser(null);
           setScore(100);
           try {
@@ -187,9 +391,12 @@ export default function ProfileScreen() {
     : rawMeds.split(',').map((s: string) => s.trim()).filter(Boolean);
 
   const conditionsList = activeProfile.conditions || [];
-  const displayName = activeProfile.name || user?.name || 'Nura Explorer';
-  const displayAge = activeProfile.age ? `${activeProfile.age} yrs` : 'Adult';
+  const displayName = activeProfile.name || accountSummary.fallbackName || 'NuraCare Member';
+  const displayAge = activeProfile.age ? `${activeProfile.age} yrs` : 'Age not set';
   const initialLetter = displayName ? displayName[0].toUpperCase() : 'N';
+  const memberSince = accountSummary.createdAt
+    ? new Date(accountSummary.createdAt).toLocaleDateString()
+    : 'Local Session';
 
   const themePills = [
     { id: 'system', label: 'System', icon: Smartphone },
@@ -237,23 +444,270 @@ export default function ProfileScreen() {
         ]}
         showsVerticalScrollIndicator={false}
       >
-        {/* Profile Hero Card */}
+        {/* A. Account Overview Hero Card */}
         <View style={[styles.profileHeroCard, { backgroundColor: theme.surface, borderColor: theme.border }]}>
           <View style={styles.heroRow}>
-            <View style={[styles.avatarWrap, { backgroundColor: theme.accent }]}>
-              <Text style={styles.avatarText}>{initialLetter}</Text>
-            </View>
+            <TouchableOpacity onPress={handlePickAvatar} disabled={avatarBusy} activeOpacity={0.8}>
+              {activeProfile.avatarUrl ? (
+                <Image source={{ uri: activeProfile.avatarUrl }} style={styles.avatarImage} />
+              ) : (
+                <View style={[styles.avatarWrap, { backgroundColor: theme.accent }]}>
+                  <Text style={styles.avatarText}>{initialLetter}</Text>
+                </View>
+              )}
+              <View style={[styles.avatarEditBadge, { backgroundColor: theme.surface, borderColor: theme.border }]}>
+                {avatarBusy ? <ActivityIndicator size="small" color={theme.accent} /> : <Camera size={12} color={theme.accent} />}
+              </View>
+            </TouchableOpacity>
+
             <View style={styles.heroInfo}>
               <View style={styles.nameBadgeRow}>
-                <Text style={[styles.userName, { color: theme.textPrimary }]}>{displayName}</Text>
-                <View style={[styles.verifiedBadge, { backgroundColor: theme.accentGlow }]}>
-                  <ShieldCheck size={13} color={theme.accent} />
-                  <Text style={[styles.verifiedText, { color: theme.accent }]}>Verified</Text>
+                <Text style={[styles.userName, { color: theme.textPrimary }]} numberOfLines={1}>{displayName}</Text>
+                <View
+                  style={[
+                    styles.verifiedBadge,
+                    { backgroundColor: accountSummary.emailVerified ? theme.accentGlow : theme.surfaceElevated },
+                  ]}
+                >
+                  {accountSummary.emailVerified ? (
+                    <ShieldCheck size={13} color={theme.accent} />
+                  ) : (
+                    <AlertCircle size={13} color={theme.textSecondary} />
+                  )}
+                  <Text
+                    style={[
+                      styles.verifiedText,
+                      { color: accountSummary.emailVerified ? theme.accent : theme.textSecondary },
+                    ]}
+                  >
+                    {accountSummary.emailVerified ? 'Verified' : accountSummary.isGuest ? 'Guest Preview' : 'Unverified'}
+                  </Text>
                 </View>
               </View>
-              <Text style={[styles.userSubtitle, { color: theme.textSecondary }]}>{displayAge} • Confidential Health Vault</Text>
+              {activeProfile.username ? (
+                <Text style={[styles.userSubtitle, { color: theme.accent }]}>@{activeProfile.username}</Text>
+              ) : null}
+              <Text style={[styles.userSubtitle, { color: theme.textSecondary }]} numberOfLines={1}>
+                {accountSummary.email || 'No account email (Guest Mode)'}
+              </Text>
+              <Text style={[styles.userSubtitle, { color: theme.textTertiary }]}>
+                Member since {memberSince} • {displayAge}
+              </Text>
+              {activeProfile.avatarUrl ? (
+                <TouchableOpacity onPress={handleRemoveAvatar} style={{ marginTop: 6 }}>
+                  <Text style={{ fontSize: 12, color: theme.error, fontWeight: '600' }}>Remove photo</Text>
+                </TouchableOpacity>
+              ) : null}
             </View>
           </View>
+        </View>
+
+        {/* B. Personal Information */}
+        <View style={[styles.sectionCard, { backgroundColor: theme.surface, borderColor: theme.border }]}>
+          <View style={styles.sectionHeaderRow}>
+            <View style={styles.sectionTitleWithIcon}>
+              <User size={18} color={theme.accent} />
+              <Text style={[styles.sectionTitle, { color: theme.textPrimary }]}>Personal Information</Text>
+            </View>
+            {profileLoading ? <ActivityIndicator size="small" color={theme.accent} /> : null}
+          </View>
+
+          {personalMsg ? (
+            <View
+              style={[
+                styles.feedbackBanner,
+                { backgroundColor: personalMsg.type === 'success' ? theme.accentGlow : theme.errorBackground },
+              ]}
+            >
+              <Text style={{ color: personalMsg.type === 'success' ? theme.accent : theme.error, fontSize: 13, fontWeight: '600' }}>
+                {personalMsg.text}
+              </Text>
+            </View>
+          ) : null}
+
+          <Text style={[styles.fieldLabel, { color: theme.textSecondary }]}>Full Name *</Text>
+          <TextInput
+            style={[styles.fieldInput, { color: theme.textPrimary, backgroundColor: theme.surfaceElevated, borderColor: theme.borderSubtle }]}
+            value={editName}
+            onChangeText={setEditName}
+            placeholder="Your full name"
+            placeholderTextColor={theme.textTertiary}
+          />
+
+          <Text style={[styles.fieldLabel, { color: theme.textSecondary }]}>Username</Text>
+          <TextInput
+            style={[styles.fieldInput, { color: theme.textPrimary, backgroundColor: theme.surfaceElevated, borderColor: theme.borderSubtle }]}
+            value={editUsername}
+            onChangeText={setEditUsername}
+            autoCapitalize="none"
+            placeholder="e.g. abebe_wellness"
+            placeholderTextColor={theme.textTertiary}
+          />
+
+          <Text style={[styles.fieldLabel, { color: theme.textSecondary }]}>Phone Number</Text>
+          <TextInput
+            style={[styles.fieldInput, { color: theme.textPrimary, backgroundColor: theme.surfaceElevated, borderColor: theme.borderSubtle }]}
+            value={editPhone}
+            onChangeText={setEditPhone}
+            keyboardType="phone-pad"
+            placeholder="+251 9XX XXX XXX"
+            placeholderTextColor={theme.textTertiary}
+          />
+
+          <Text style={[styles.fieldLabel, { color: theme.textSecondary }]}>Date of Birth (YYYY-MM-DD)</Text>
+          <TextInput
+            style={[styles.fieldInput, { color: theme.textPrimary, backgroundColor: theme.surfaceElevated, borderColor: theme.borderSubtle }]}
+            value={editDob}
+            onChangeText={setEditDob}
+            placeholder="1995-05-20"
+            placeholderTextColor={theme.textTertiary}
+          />
+
+          <View style={{ flexDirection: 'row', gap: 10 }}>
+            <View style={{ flex: 1 }}>
+              <Text style={[styles.fieldLabel, { color: theme.textSecondary }]}>Country</Text>
+              <TextInput
+                style={[styles.fieldInput, { color: theme.textPrimary, backgroundColor: theme.surfaceElevated, borderColor: theme.borderSubtle }]}
+                value={editCountry}
+                onChangeText={setEditCountry}
+                placeholder="Ethiopia"
+                placeholderTextColor={theme.textTertiary}
+              />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={[styles.fieldLabel, { color: theme.textSecondary }]}>City</Text>
+              <TextInput
+                style={[styles.fieldInput, { color: theme.textPrimary, backgroundColor: theme.surfaceElevated, borderColor: theme.borderSubtle }]}
+                value={editCity}
+                onChangeText={setEditCity}
+                placeholder="Addis Ababa"
+                placeholderTextColor={theme.textTertiary}
+              />
+            </View>
+          </View>
+
+          <TouchableOpacity
+            style={[styles.savePrimaryBtn, { backgroundColor: theme.accent, opacity: profileSaving ? 0.7 : 1 }]}
+            onPress={handleSavePersonalInfo}
+            disabled={profileSaving}
+          >
+            {profileSaving ? (
+              <ActivityIndicator size="small" color="#ffffff" />
+            ) : (
+              <Text style={styles.savePrimaryBtnText}>Save Personal Information</Text>
+            )}
+          </TouchableOpacity>
+        </View>
+
+        {/* C. Account & Security */}
+        <View style={[styles.sectionCard, { backgroundColor: theme.surface, borderColor: theme.border }]}>
+          <View style={styles.sectionTitleWithIcon}>
+            <Lock size={18} color={theme.accent} />
+            <Text style={[styles.sectionTitle, { color: theme.textPrimary }]}>Account & Security</Text>
+          </View>
+
+          {securityMsg ? (
+            <View
+              style={[
+                styles.feedbackBanner,
+                { backgroundColor: securityMsg.type === 'success' ? theme.accentGlow : theme.errorBackground },
+              ]}
+            >
+              <Text style={{ color: securityMsg.type === 'success' ? theme.accent : theme.error, fontSize: 13, fontWeight: '600' }}>
+                {securityMsg.text}
+              </Text>
+            </View>
+          ) : null}
+
+          <View style={styles.kvRow}>
+            <Text style={[styles.kvLabel, { color: theme.textSecondary }]}>Email</Text>
+            <Text style={[styles.kvValue, { color: theme.textPrimary }]}>{accountSummary.email || 'Guest Mode'}</Text>
+          </View>
+          <View style={styles.kvRow}>
+            <Text style={[styles.kvLabel, { color: theme.textSecondary }]}>Verification</Text>
+            <Text style={[styles.kvValue, { color: accountSummary.emailVerified ? theme.accent : theme.textSecondary }]}>
+              {accountSummary.emailVerified ? 'Confirmed' : accountSummary.isGuest ? 'Guest (Not Authenticated)' : 'Pending Confirmation'}
+            </Text>
+          </View>
+          <View style={styles.kvRow}>
+            <Text style={[styles.kvLabel, { color: theme.textSecondary }]}>Login Provider</Text>
+            <Text style={[styles.kvValue, { color: theme.textPrimary }]}>{accountSummary.provider}</Text>
+          </View>
+          <View style={styles.kvRow}>
+            <Text style={[styles.kvLabel, { color: theme.textSecondary }]}>Account Created</Text>
+            <Text style={[styles.kvValue, { color: theme.textPrimary }]}>{memberSince}</Text>
+          </View>
+
+          {accountSummary.canChangeEmail ? (
+            <TouchableOpacity
+              style={[styles.secActionRow, { borderColor: theme.borderSubtle }]}
+              onPress={() => setShowEmailForm((v) => !v)}
+            >
+              <Mail size={16} color={theme.accent} />
+              <Text style={[styles.secActionText, { color: theme.textPrimary }]}>Change Email Address</Text>
+              <ChevronRight size={16} color={theme.textTertiary} />
+            </TouchableOpacity>
+          ) : null}
+
+          {showEmailForm ? (
+            <View style={{ gap: 8, marginTop: 8 }}>
+              <TextInput
+                style={[styles.fieldInput, { color: theme.textPrimary, backgroundColor: theme.surfaceElevated, borderColor: theme.borderSubtle }]}
+                value={newEmailInput}
+                onChangeText={setNewEmailInput}
+                autoCapitalize="none"
+                keyboardType="email-address"
+                placeholder="Enter new email address"
+                placeholderTextColor={theme.textTertiary}
+              />
+              <TouchableOpacity
+                style={[styles.savePrimaryBtn, { backgroundColor: theme.accent }]}
+                onPress={handleChangeEmail}
+                disabled={securityBusy}
+              >
+                <Text style={styles.savePrimaryBtnText}>{securityBusy ? 'Sending…' : 'Send Email Confirmation'}</Text>
+              </TouchableOpacity>
+            </View>
+          ) : null}
+
+          {accountSummary.canChangePassword ? (
+            <TouchableOpacity
+              style={[styles.secActionRow, { borderColor: theme.borderSubtle }]}
+              onPress={() => setShowPasswordForm((v) => !v)}
+            >
+              <KeyRound size={16} color={theme.accent} />
+              <Text style={[styles.secActionText, { color: theme.textPrimary }]}>Change Password</Text>
+              <ChevronRight size={16} color={theme.textTertiary} />
+            </TouchableOpacity>
+          ) : null}
+
+          {showPasswordForm ? (
+            <View style={{ gap: 8, marginTop: 8 }}>
+              <TextInput
+                style={[styles.fieldInput, { color: theme.textPrimary, backgroundColor: theme.surfaceElevated, borderColor: theme.borderSubtle }]}
+                value={newPasswordInput}
+                onChangeText={setNewPasswordInput}
+                secureTextEntry
+                placeholder="New password (min 8 chars)"
+                placeholderTextColor={theme.textTertiary}
+              />
+              <TextInput
+                style={[styles.fieldInput, { color: theme.textPrimary, backgroundColor: theme.surfaceElevated, borderColor: theme.borderSubtle }]}
+                value={confirmPasswordInput}
+                onChangeText={setConfirmPasswordInput}
+                secureTextEntry
+                placeholder="Confirm new password"
+                placeholderTextColor={theme.textTertiary}
+              />
+              <TouchableOpacity
+                style={[styles.savePrimaryBtn, { backgroundColor: theme.accent }]}
+                onPress={handleChangePassword}
+                disabled={securityBusy}
+              >
+                <Text style={styles.savePrimaryBtnText}>{securityBusy ? 'Updating…' : 'Update Password'}</Text>
+              </TouchableOpacity>
+            </View>
+          ) : null}
         </View>
 
         {/* Appearance & Night Vision Section */}
@@ -640,6 +1094,29 @@ export default function ProfileScreen() {
           <ChevronRight size={18} color={theme.textTertiary} />
         </TouchableOpacity>
 
+        {/* E. Privacy & Data Management */}
+        <View style={[styles.sectionCard, { backgroundColor: theme.surface, borderColor: theme.border }]}>
+          <View style={styles.sectionTitleWithIcon}>
+            <ShieldCheck size={18} color={theme.accent} />
+            <Text style={[styles.sectionTitle, { color: theme.textPrimary }]}>Privacy & Data Management</Text>
+          </View>
+          <TouchableOpacity style={[styles.secActionRow, { borderColor: theme.borderSubtle }]} onPress={handleExportData}>
+            <Download size={16} color={theme.accent} />
+            <Text style={[styles.secActionText, { color: theme.textPrimary }]}>Download Personal Data (JSON)</Text>
+            <ChevronRight size={16} color={theme.textTertiary} />
+          </TouchableOpacity>
+          <TouchableOpacity style={[styles.secActionRow, { borderColor: theme.borderSubtle }]} onPress={() => router.push('/privacy-center')}>
+            <Lock size={16} color={theme.accent} />
+            <Text style={[styles.secActionText, { color: theme.textPrimary }]}>Privacy Center & Consent</Text>
+            <ChevronRight size={16} color={theme.textTertiary} />
+          </TouchableOpacity>
+          <TouchableOpacity style={[styles.secActionRow, { borderColor: theme.borderSubtle }]} onPress={() => router.push('/delete-account')}>
+            <Trash2 size={16} color={theme.error} />
+            <Text style={[styles.secActionText, { color: theme.error }]}>Delete Account Permanently</Text>
+            <ChevronRight size={16} color={theme.textTertiary} />
+          </TouchableOpacity>
+        </View>
+
         {/* Sign Out Button */}
         <TouchableOpacity
           style={[styles.logoutBtn, { backgroundColor: theme.errorBackground, borderColor: theme.error + '40' }]}
@@ -710,6 +1187,78 @@ const styles = StyleSheet.create({
     borderRadius: 32,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  avatarImage: {
+    width: 64,
+    height: 64,
+    borderRadius: 32,
+  },
+  avatarEditBadge: {
+    position: 'absolute',
+    right: -2,
+    bottom: -2,
+    width: 24,
+    height: 24,
+    borderRadius: 12,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  feedbackBanner: {
+    padding: 10,
+    borderRadius: 10,
+    marginBottom: 10,
+  },
+  fieldLabel: {
+    fontSize: 12,
+    fontWeight: '600',
+    marginTop: 8,
+    marginBottom: 4,
+  },
+  fieldInput: {
+    borderWidth: 1,
+    borderRadius: 10,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    fontSize: 14,
+  },
+  savePrimaryBtn: {
+    marginTop: 14,
+    paddingVertical: 12,
+    borderRadius: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  savePrimaryBtnText: {
+    color: '#ffffff',
+    fontSize: 14,
+    fontWeight: '700',
+  },
+  kvRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    paddingVertical: 8,
+  },
+  kvLabel: {
+    fontSize: 13,
+    fontWeight: '600',
+  },
+  kvValue: {
+    fontSize: 13,
+    fontWeight: '600',
+  },
+  secActionRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    paddingVertical: 12,
+    borderTopWidth: 1,
+    marginTop: 4,
+  },
+  secActionText: {
+    flex: 1,
+    fontSize: 14,
+    fontWeight: '600',
   },
   avatarText: {
     fontSize: 26,

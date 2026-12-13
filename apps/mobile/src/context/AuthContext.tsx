@@ -17,6 +17,9 @@ type AuthContextType = {
   signInWithEmail: (email: string, pass: string) => Promise<any>;
   signUpWithEmail: (email: string, pass: string, name: string) => Promise<any>;
   signInWithGoogle: () => Promise<any>;
+  updateEmail: (newEmail: string) => Promise<any>;
+  updatePassword: (newPassword: string) => Promise<any>;
+  refreshUser: () => Promise<any>;
   signOut: () => Promise<void>;
   setGuestUser: (guest: any) => void;
 };
@@ -220,6 +223,39 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   };
 
+  const updateEmail = async (newEmail: string) => {
+    if (!isSupabaseConfigured) {
+      throw new Error('Supabase authentication is not configured.');
+    }
+    const { data, error } = await supabase.auth.updateUser({ email: newEmail.trim() });
+    if (error) throw new Error(error.message);
+    if (data?.user) {
+      setUser(data.user);
+      syncUserToStore(data.user);
+    }
+    return data;
+  };
+
+  const updatePassword = async (newPassword: string) => {
+    if (!isSupabaseConfigured) {
+      throw new Error('Supabase authentication is not configured.');
+    }
+    const { data, error } = await supabase.auth.updateUser({ password: newPassword });
+    if (error) throw new Error(error.message);
+    return data;
+  };
+
+  const refreshUser = async () => {
+    if (!isSupabaseConfigured) return null;
+    const { data, error } = await supabase.auth.getUser();
+    if (error) throw new Error(error.message);
+    if (data?.user) {
+      setUser(data.user);
+      syncUserToStore(data.user);
+    }
+    return data?.user ?? null;
+  };
+
   const signOut = async () => {
     setAuthError(null);
     if (user?.id && String(user.id).startsWith('guest_')) {
@@ -263,6 +299,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         signUpWithEmail,
         signInWithEmail,
         signInWithGoogle,
+        updateEmail,
+        updatePassword,
+        refreshUser,
         signOut,
         setGuestUser,
       }}

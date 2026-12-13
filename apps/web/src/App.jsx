@@ -27,6 +27,7 @@ import Home from '@/pages/Home';
 import CheckinPage from '@/features/wellness/CheckinPage';
 import MedTagInput from '@/components/ui/MedTagInput';
 import FileUploadStep from '@/components/shared/FileUploadStep';
+import WebProfileManager from '@/components/shared/WebProfileManager';
 import FloatingLeaves from '@/components/layout/FloatingLeaves';
 import DownloadAppModal from '@/components/shared/DownloadAppModal';
 import { showToast, formatDate } from '@/lib/utils';
@@ -97,8 +98,8 @@ export default function App() {
     'admin': '/admin',
   };
 
-  const { user, signUpWithEmail, signInWithEmail, signInWithGoogle, signOut, loading: authLoading } = useAuth();
-  const { profile, setProfile, clearProfile, loading: profileLoading } = useSupabaseProfile();
+  const { user, signUpWithEmail, signInWithEmail, signInWithGoogle, updateEmail, updatePassword, signOut, loading: authLoading } = useAuth();
+  const { profile, setProfile, clearProfile, uploadAvatar, removeAvatar, loading: profileLoading, saving: profileSaving } = useSupabaseProfile();
   const { sessions, saveSession, deleteSession, clearSessions, loading: sessionsLoading } = useSupabaseSessions();
   const { checkups, updateCheckup } = useCheckups();
   const { t, lang, setLang } = useTranslation();
@@ -1012,14 +1013,21 @@ export default function App() {
                 <Icons.LogOut size={14} style={{ marginRight: 4, verticalAlign: 'text-bottom' }} /> Logout
               </button>
             </div>
-            <div className="profile-card">
-              <div className="profile-avatar">{profile.name ? profile.name[0].toUpperCase() : <Icons.User size={32} />}</div>
-              <div className="profile-info">
-                <h2>{profile.name || 'User'}</h2>
-                <p>{profile.age ? `${profile.age} years old` : ''}</p>
-              </div>
-            </div>
-            <div className="section-title">Conditions</div>
+            <WebProfileManager
+              user={user}
+              profile={profile}
+              loading={profileLoading}
+              saving={profileSaving}
+              onSaveProfile={saveProfile}
+              onUploadAvatar={uploadAvatar}
+              onRemoveAvatar={removeAvatar}
+              onUpdateEmail={updateEmail}
+              onUpdatePassword={updatePassword}
+              onSignOut={handleLogout}
+              onNavigateDelete={() => navigate('/data-deletion')}
+              showToast={showToast}
+            />
+            <div className="section-title">Health Profile — Conditions</div>
             <div className="profile-tags">
               {profile.conditions && profile.conditions.length > 0 ? profile.conditions.map(c => <span key={c} className="profile-tag">{c.charAt(0).toUpperCase() + c.slice(1)}</span>) : <span className="profile-tag">None reported</span>}
             </div>

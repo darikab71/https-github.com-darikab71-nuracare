@@ -10,3 +10,4 @@ export type { VersionManifest, UpdateLevel } from './versionSystem';
 export * from './tools/toolTypes';
 export * from './challengeEconomics';
 export * from './verificationEngine';
+export * from './identityValidation';
