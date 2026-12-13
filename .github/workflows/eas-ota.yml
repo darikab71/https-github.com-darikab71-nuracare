@@ -1,0 +1,89 @@
+name: EAS OTA Update
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "apps/mobile/app/**"
+      - "apps/mobile/src/**"
+      - "apps/mobile/assets/**"
+      - "packages/shared/**"
+  workflow_dispatch:
+    inputs:
+      channel:
+        description: "Target EAS update channel"
+        required: true
+        default: "preview"
+        type: choice
+        options:
+          - preview
+          - production
+
+jobs:
+  guard-and-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Block OTA if native config changed
+        if: github.event_name == 'push'
+        run: |
+          CHANGED=$(git diff --name-only HEAD~1 HEAD)
+          if echo "$CHANGED" | grep -qE '^apps/mobile/(app\.json|package\.json|eas\.json|android/|ios/)'; then
+            echo "Native configuration or dependencies changed. Use EAS Native Build instead of OTA."
+            exit 1
+          fi
+
+      - name: Install dependencies
+        run: npm ci --legacy-peer-deps
+
+      - name: Typecheck & test
+        run: |
+          cd apps/mobile && npx tsc --noEmit && cd ../..
+          node --test tests/*.test.mjs
+
+  ota-preview:
+    needs: guard-and-test
+    if: github.event_name == 'push' || inputs.channel == 'preview'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: expo/expo-github-action@v8
+        with:
+          eas-version: latest
+          token: ${{ secrets.EXPO_TOKEN }}
+      - run: npm ci --legacy-peer-deps
+      - name: Publish OTA to preview channel
+        working-directory: apps/mobile
+        run: npx eas-cli update --channel preview --message "Preview OTA (${{ github.sha }})" --non-interactive
+
+  ota-production:
+    needs: ota-preview
+    if: github.event_name == 'workflow_dispatch' && inputs.channel == 'production'
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: expo/expo-github-action@v8
+        with:
+          eas-version: latest
+          token: ${{ secrets.EXPO_TOKEN }}
+      - run: npm ci --legacy-peer-deps
+      - name: Publish OTA to production channel
+        working-directory: apps/mobile
+        run: npx eas-cli update --channel production --message "Production OTA (${{ github.sha }})" --non-interactive

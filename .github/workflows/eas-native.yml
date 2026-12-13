@@ -1,0 +1,60 @@
+name: EAS Native Build
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "apps/mobile/app.json"
+      - "apps/mobile/package.json"
+      - "apps/mobile/eas.json"
+      - "apps/mobile/android/**"
+      - "apps/mobile/ios/**"
+  workflow_dispatch:
+    inputs:
+      profile:
+        description: "EAS build profile"
+        required: true
+        default: "preview"
+        type: choice
+        options:
+          - preview
+          - production
+
+jobs:
+  build-preview:
+    if: github.event_name == 'push' || inputs.profile == 'preview'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: expo/expo-github-action@v8
+        with:
+          eas-version: latest
+          token: ${{ secrets.EXPO_TOKEN }}
+      - run: npm ci --legacy-peer-deps
+      - name: Trigger EAS Preview APK build
+        working-directory: apps/mobile
+        run: npx eas-cli build --platform android --profile preview --non-interactive
+
+  build-production:
+    needs: build-preview
+    if: github.event_name == 'workflow_dispatch' && inputs.profile == 'production'
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: expo/expo-github-action@v8
+        with:
+          eas-version: latest
+          token: ${{ secrets.EXPO_TOKEN }}
+      - run: npm ci --legacy-peer-deps
+      - name: Trigger EAS Production build
+        working-directory: apps/mobile
+        run: npx eas-cli build --platform android --profile production --non-interactive

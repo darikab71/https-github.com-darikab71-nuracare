@@ -1,0 +1,40 @@
+name: NuraCare CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main, "feature/**"]
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci --legacy-peer-deps
+
+      - name: TypeScript check (Mobile)
+        working-directory: apps/mobile
+        run: npx tsc --noEmit
+
+      - name: Run automated tests
+        run: node --test tests/*.test.mjs
+
+      - name: Validate Expo config
+        working-directory: apps/mobile
+        run: npx expo config --type public
+
+      - name: Build production web bundle
+        working-directory: apps/web
+        run: npm run build
+
+      - name: Export Android JS bundle
+        working-directory: apps/mobile
+        run: npx expo export --platform android --output-dir dist-android
