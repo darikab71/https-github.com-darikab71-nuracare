@@ -2,15 +2,15 @@
   "version": 4,
   "minSupportedAppVersion": "1.0.0",
   "environment": "production",
-  "timestamp": "2026-12-06T12:16:20.626Z",
+  "timestamp": "2026-12-13T17:12:09.677Z",
   "updateManifest": {
-    "latestVersion": "1.0.15",
-    "latestVersionCode": 18,
+    "latestVersion": "1.0.16",
+    "latestVersionCode": 19,
     "minSupportedVersionCode": 1,
     "updateRequired": false,
     "downloadUrl": "https://nuracare.pro.et/api/download",
-    "apkFileName": "NuraCare-v1.0.15.apk",
-    "releaseNotes": "Updated NuraCare v1.0.15 with enhanced live sync, offline support, 3D avatar canvas, and calming audio."
+    "apkFileName": "NuraCare-v1.0.16.apk",
+    "releaseNotes": "Updated NuraCare v1.0.16 with enhanced live sync, offline support, 3D avatar canvas, and calming audio."
   },
   "home": {
     "greetingFormat": "time_adaptive",
