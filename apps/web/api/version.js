@@ -1,15 +1,14 @@
 /**
- * NuraCare Dynamic Version & Release API
+ * NuraCare Authoritative Android Release & Version API
  * Vercel Edge Function — /api/version
  *
- * Automatically fetches the latest release and APK asset from GitHub Releases
- * so the web platform ALWAYS serves the latest published version without manual edits.
+ * Resolves the latest non-draft, non-prerelease GitHub Release and its attached
+ * `release-manifest.json` asset. Never fabricates a fallback version or points
+ * a newer version to an older APK.
  */
 export const config = { runtime: 'edge' };
 
-const REPO = 'markova-technologies/nuracare';
-const FALLBACK_VERSION = '1.0.14';
-const FALLBACK_DOWNLOAD_URL = 'https://nuracare.pro.et/nuracare.apk';
+const DEFAULT_REPO = 'markova-technologies/nuracare';
 
 const CORS_HEADERS = {
   'Access-Control-Allow-Origin': '*',
@@ -17,10 +16,11 @@ const CORS_HEADERS = {
   'Access-Control-Allow-Headers': 'Content-Type, Cache-Control',
 };
 
-// In-memory cache for edge instances (60 seconds TTL)
-let cachedRelease = null;
-let lastFetchTime = 0;
-const CACHE_TTL_MS = 60 * 1000;
+const NO_CACHE_HEADERS = {
+  ...CORS_HEADERS,
+  'Content-Type': 'application/json',
+  'Cache-Control': 'no-cache, no-store, must-revalidate',
+};
 
 export default async function handler(req) {
   if (req.method === 'OPTIONS') {
@@ -28,92 +28,97 @@ export default async function handler(req) {
   }
 
   if (req.method !== 'GET') {
-    return new Response('Method not allowed', { status: 405, headers: CORS_HEADERS });
-  }
-
-  const now = Date.now();
-  if (cachedRelease && (now - lastFetchTime) < CACHE_TTL_MS) {
-    return new Response(JSON.stringify(cachedRelease), {
-      status: 200,
-      headers: {
-        ...CORS_HEADERS,
-        'Content-Type': 'application/json',
-        'Cache-Control': 'public, max-age=60, s-maxage=60, stale-while-revalidate=120',
-      },
+    return new Response(JSON.stringify({ error: 'Method not allowed' }), {
+      status: 405,
+      headers: NO_CACHE_HEADERS,
     });
   }
 
-  const fallbackPayload = {
-    appVersion: FALLBACK_VERSION,
-    tag: `v${FALLBACK_VERSION}`,
-    releaseName: `NuraCare v${FALLBACK_VERSION}`,
-    releaseNotes: 'Performance improvements and modern Android compatibility (Android 10 - 15).',
-    downloadUrl: FALLBACK_DOWNLOAD_URL,
-    apkFileName: `NuraCare-v${FALLBACK_VERSION}.apk`,
-    publishedAt: new Date().toISOString(),
-    source: 'eas-verified-artifact'
+  const repo = process.env.GITHUB_RELEASE_REPO || DEFAULT_REPO;
+  const headers = {
+    'User-Agent': 'NuraCare-Version-API',
+    Accept: 'application/vnd.github.v3+json',
   };
+  if (process.env.GITHUB_TOKEN || process.env.GH_TOKEN) {
+    headers.Authorization = `token ${process.env.GITHUB_TOKEN || process.env.GH_TOKEN}`;
+  }
 
   try {
-    const headers = {
-      'User-Agent': 'NuraCare-Web-Version-Checker',
-      'Accept': 'application/vnd.github.v3+json',
-    };
-    if (process.env.GITHUB_TOKEN || process.env.GH_TOKEN) {
-      headers['Authorization'] = `token ${process.env.GITHUB_TOKEN || process.env.GH_TOKEN}`;
-    }
-
-    const ghRes = await fetch(`https://api.github.com/repos/${REPO}/releases/latest`, {
+    const ghRes = await fetch(`https://api.github.com/repos/${repo}/releases/latest`, {
       headers,
+      cache: 'no-store',
     });
 
-    if (ghRes.ok) {
-      const release = await ghRes.json();
-      const tagName = release.tag_name || 'v1.0.7';
-      const cleanVersion = tagName.replace(/^v/i, '');
-
-      // Locate APK asset in release (prefer versioned APK over generic nuracare.apk)
-      const assets = release.assets || [];
-      const versionedAsset = assets.find(
-        (a) => a.name.toLowerCase().endsWith('.apk') && a.name.toLowerCase() !== 'nuracare.apk'
+    if (!ghRes.ok) {
+      return new Response(
+        JSON.stringify({ error: 'Unable to resolve latest release from GitHub', status: ghRes.status }),
+        { status: 503, headers: NO_CACHE_HEADERS }
       );
-      const apkAsset = versionedAsset || assets.find((a) => a.name.toLowerCase().endsWith('.apk'));
-      const downloadUrl = apkAsset?.browser_download_url || 
-        `https://github.com/${REPO}/releases/download/${tagName}/NuraCare-${tagName}.apk`;
-      const apkFileName = apkAsset?.name || `NuraCare-${tagName}.apk`;
-
-      cachedRelease = {
-        appVersion: cleanVersion,
-        tag: tagName,
-        releaseName: release.name || `NuraCare ${tagName}`,
-        releaseNotes: release.body || '',
-        downloadUrl,
-        apkFileName,
-        publishedAt: release.published_at || new Date().toISOString(),
-        sizeBytes: apkAsset?.size || 0,
-        source: 'github-releases-live'
-      };
-      lastFetchTime = now;
-
-      return new Response(JSON.stringify(cachedRelease), {
-        status: 200,
-        headers: {
-          ...CORS_HEADERS,
-          'Content-Type': 'application/json',
-          'Cache-Control': 'public, max-age=60, s-maxage=60, stale-while-revalidate=120',
-        },
-      });
     }
-  } catch (err) {
-    console.error('[Version API] Failed to fetch latest GitHub release:', err);
-  }
 
-  return new Response(JSON.stringify(fallbackPayload), {
-    status: 200,
-    headers: {
-      ...CORS_HEADERS,
-      'Content-Type': 'application/json',
-      'Cache-Control': 'public, max-age=30, stale-while-revalidate=60',
-    },
-  });
+    const release = await ghRes.json();
+    if (release.draft || release.prerelease) {
+      return new Response(
+        JSON.stringify({ error: 'Latest GitHub release is not a stable production release' }),
+        { status: 503, headers: NO_CACHE_HEADERS }
+      );
+    }
+
+    const assets = Array.isArray(release.assets) ? release.assets : [];
+    const manifestAsset = assets.find((a) => a.name === 'release-manifest.json');
+    const tagName = release.tag_name || '';
+    const cleanVersion = tagName.replace(/^v/i, '');
+
+    const versionedApk = assets.find(
+      (a) =>
+        a.name.toLowerCase().endsWith('.apk') &&
+        a.name.toLowerCase() !== 'nuracare.apk' &&
+        (!cleanVersion || a.name.includes(cleanVersion))
+    );
+    const apkAsset = versionedApk || assets.find((a) => a.name.toLowerCase().endsWith('.apk'));
+
+    if (!apkAsset?.browser_download_url) {
+      return new Response(
+        JSON.stringify({ error: 'Latest GitHub release has no attached APK asset' }),
+        { status: 503, headers: NO_CACHE_HEADERS }
+      );
+    }
+
+    if (manifestAsset?.browser_download_url) {
+      const manifestRes = await fetch(manifestAsset.browser_download_url, {
+        headers: { 'User-Agent': 'NuraCare-Version-API' },
+        cache: 'no-store',
+      });
+      if (manifestRes.ok) {
+        const manifest = await manifestRes.json();
+        if (
+          manifest &&
+          typeof manifest.versionCode === 'number' &&
+          manifest.versionCode > 0 &&
+          manifest.appVersion === cleanVersion &&
+          manifest.downloadUrl === apkAsset.browser_download_url
+        ) {
+          return new Response(JSON.stringify({ ...manifest, source: 'github-release-manifest' }), {
+            status: 200,
+            headers: NO_CACHE_HEADERS,
+          });
+        }
+      }
+    }
+
+    // If a release predates release-manifest.json, we cannot invent a versionCode unless present in body/manifest
+    return new Response(
+      JSON.stringify({
+        error: 'Latest GitHub release is missing a valid release-manifest.json',
+        tag: tagName,
+      }),
+      { status: 503, headers: NO_CACHE_HEADERS }
+    );
+  } catch (err) {
+    console.error('[Version API] Failed:', err);
+    return new Response(JSON.stringify({ error: 'Version service temporarily unavailable' }), {
+      status: 503,
+      headers: NO_CACHE_HEADERS,
+    });
+  }
 }

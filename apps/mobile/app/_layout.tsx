@@ -12,7 +12,8 @@ import { getProfile } from '../src/storage/profileStorage';
 import * as SplashScreen from 'expo-splash-screen';
 import * as Updates from 'expo-updates';
 import Constants from 'expo-constants';
-import { checkForAppUpdates } from '../src/services/versionCheck';
+import { checkForAppUpdates, getInstalledBinaryVersion, UpdateCheckOutcome } from '../src/services/versionCheck';
+import UpdatePromptModal from '../src/components/system/UpdatePromptModal';
 import { useRemoteConfigStore } from '../src/store/remoteConfigStore';
 import MaintenanceScreen from '../src/components/system/MaintenanceScreen';
 import ForceUpdateScreen from '../src/components/system/ForceUpdateScreen';
@@ -55,6 +56,8 @@ function InnerLayout() {
   const { loadWellnessData } = useWellnessStore();
   const { config } = useRemoteConfigStore();
   const [isReady, setIsReady] = useState(false);
+  const [updateOutcome, setUpdateOutcome] = useState<UpdateCheckOutcome | null>(null);
+  const [showUpdateModal, setShowUpdateModal] = useState(false);
   const segments = useSegments();
 
   useEffect(() => {
@@ -81,7 +84,15 @@ function InnerLayout() {
         await SplashScreen.hideAsync().catch(() => {});
         // Check for updates in the background without blocking UI
         setTimeout(() => {
-          checkForAppUpdates(false);
+          checkForAppUpdates(false).then((outcome) => {
+            if (
+              outcome?.manifest &&
+              (outcome.evaluation.status === 'optional_update' || outcome.evaluation.status === 'required_update')
+            ) {
+              setUpdateOutcome(outcome);
+              setShowUpdateModal(true);
+            }
+          });
         }, 3000);
       }
     }
@@ -155,10 +166,14 @@ function InnerLayout() {
     );
   }
 
-  // 2. Forced Update check (server-driven Level 3 update)
-  const currentCode = Constants.expoConfig?.android?.versionCode || 18;
+  // 2. Forced Update check (server-driven Level 3 update, never using hardcoded versionCode 18)
+  const installedBinary = getInstalledBinaryVersion();
+  const currentCode = installedBinary.versionCode;
   const minCode = config?.updateManifest?.minSupportedVersionCode || 1;
-  const isOutdated = currentCode < minCode || (config?.updateManifest?.updateRequired && currentCode < (config.updateManifest.latestVersionCode || 18));
+  const isOutdated =
+    currentCode !== null &&
+    (currentCode < minCode ||
+      (config?.updateManifest?.updateRequired && currentCode < (config.updateManifest.latestVersionCode || 0)));
 
   if (isOutdated && config?.updateManifest) {
     return (
@@ -174,6 +189,13 @@ function InnerLayout() {
   return (
     <View style={{ flex: 1, backgroundColor: theme.background }}>
       <ConnectivityBanner />
+      <UpdatePromptModal
+        visible={showUpdateModal}
+        manifest={updateOutcome?.manifest || null}
+        installedVersion={updateOutcome?.installed.appVersion || null}
+        isRequired={Boolean(updateOutcome?.evaluation.isRequired)}
+        onClose={() => setShowUpdateModal(false)}
+      />
       <Stack screenOptions={{ contentStyle: { backgroundColor: theme.background }, headerShown: false }}>
         <Stack.Screen name="(auth)" options={{ headerShown: false }} />
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />

@@ -11,3 +11,4 @@ export * from './tools/toolTypes';
 export * from './challengeEconomics';
 export * from './verificationEngine';
 export * from './identityValidation';
+export * from './releaseManifest';

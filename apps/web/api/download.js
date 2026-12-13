@@ -1,44 +1,67 @@
 /**
- * NuraCare Dynamic APK Download Redirector
+ * NuraCare Version-Exact APK Download Redirector
  * Vercel Edge Function — /api/download
  *
- * Resolves the latest published APK from GitHub Releases, falling back to
- * the hosted /nuracare.apk file on the site if GitHub Releases is unavailable.
+ * Resolves the exact versioned APK asset from GitHub Releases (optionally by ?tag=vX.Y.Z).
+ * Never silently falls back to an unrelated APK when a specific tag is requested or GitHub fails.
  */
 export const config = { runtime: 'edge' };
 
-const REPO = 'markova-technologies/nuracare';
+const DEFAULT_REPO = 'markova-technologies/nuracare';
 
 export default async function handler(req) {
-  const directLatestFallback = `https://github.com/${REPO}/releases/latest/download/nuracare.apk`;
+  const repo = process.env.GITHUB_RELEASE_REPO || DEFAULT_REPO;
+  const url = new URL(req.url);
+  const requestedTag = url.searchParams.get('tag');
 
-  try {
-    const headers = {
-      'User-Agent': 'NuraCare-APK-Downloader',
-      'Accept': 'application/vnd.github.v3+json',
-    };
-    if (process.env.GITHUB_TOKEN || process.env.GH_TOKEN) {
-      headers['Authorization'] = `token ${process.env.GITHUB_TOKEN || process.env.GH_TOKEN}`;
-    }
-
-    const ghRes = await fetch(`https://api.github.com/repos/${REPO}/releases/latest`, {
-      headers,
-    });
-
-    if (ghRes.ok) {
-      const release = await ghRes.json();
-      const assets = release.assets || [];
-      const versionedAsset = assets.find(
-        (a) => a.name.toLowerCase().endsWith('.apk') && a.name.toLowerCase() !== 'nuracare.apk'
-      );
-      const apkAsset = versionedAsset || assets.find((a) => a.name.toLowerCase().endsWith('.apk'));
-      if (apkAsset?.browser_download_url) {
-        return Response.redirect(apkAsset.browser_download_url, 302);
-      }
-    }
-  } catch (err) {
-    console.error('[Download API] GitHub release lookup failed, using direct latest release fallback:', err);
+  const headers = {
+    'User-Agent': 'NuraCare-APK-Downloader',
+    Accept: 'application/vnd.github.v3+json',
+  };
+  if (process.env.GITHUB_TOKEN || process.env.GH_TOKEN) {
+    headers.Authorization = `token ${process.env.GITHUB_TOKEN || process.env.GH_TOKEN}`;
   }
 
-  return Response.redirect(directLatestFallback, 302);
+  const endpoint = requestedTag
+    ? `https://api.github.com/repos/${repo}/releases/tags/${encodeURIComponent(requestedTag)}`
+    : `https://api.github.com/repos/${repo}/releases/latest`;
+
+  try {
+    const ghRes = await fetch(endpoint, { headers, cache: 'no-store' });
+    if (!ghRes.ok) {
+      return new Response(
+        JSON.stringify({ error: 'Requested release APK could not be resolved' }),
+        { status: 503, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } }
+      );
+    }
+
+    const release = await ghRes.json();
+    if (release.draft || release.prerelease) {
+      return new Response(
+        JSON.stringify({ error: 'Release is not a stable production release' }),
+        { status: 404, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } }
+      );
+    }
+
+    const assets = Array.isArray(release.assets) ? release.assets : [];
+    const versionedAsset = assets.find(
+      (a) => a.name.toLowerCase().endsWith('.apk') && a.name.toLowerCase() !== 'nuracare.apk'
+    );
+    const apkAsset = versionedAsset || assets.find((a) => a.name.toLowerCase().endsWith('.apk'));
+
+    if (!apkAsset?.browser_download_url) {
+      return new Response(
+        JSON.stringify({ error: 'No APK asset attached to this release' }),
+        { status: 404, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } }
+      );
+    }
+
+    return Response.redirect(apkAsset.browser_download_url, 302);
+  } catch (err) {
+    console.error('[Download API] GitHub release lookup failed:', err);
+    return new Response(
+      JSON.stringify({ error: 'APK download service temporarily unavailable' }),
+      { status: 503, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } }
+    );
+  }
 }

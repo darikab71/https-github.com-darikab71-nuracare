@@ -47,8 +47,30 @@ jobs:
           eas-version: latest
           token: ${{ secrets.EXPO_TOKEN }}
 
-      - name: Detect Version & Build APK
-        id: build_apk
+      - name: Verify Package & Version Consistency
+        working-directory: apps/mobile
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          VERSION=$(node -p "require('./app.json').expo.version")
+          PKG_VERSION=$(node -p "require('./package.json').version")
+          VERSION_CODE=$(node -p "require('./app.json').expo.android.versionCode")
+          if [ "$VERSION" != "$PKG_VERSION" ]; then
+            echo "::error::app.json version ($VERSION) != package.json version ($PKG_VERSION)"
+            exit 1
+          fi
+          echo "VERSION=$VERSION" >> $GITHUB_ENV
+          echo "VERSION_CODE=$VERSION_CODE" >> $GITHUB_ENV
+          echo "APK_FILE=NuraCare-v${VERSION}.apk" >> $GITHUB_ENV
+
+          # Ensure versionCode strictly exceeds previous published release-manifest.json
+          PREV_CODE=$(gh release view --json assets -q '.assets[] | select(.name=="release-manifest.json") | .url' 2>/dev/null | xargs -r curl -fsSL 2>/dev/null | node -e "const d=JSON.parse(require('fs').readFileSync(0,'utf8')); console.log(d.versionCode||0)" 2>/dev/null || echo "0")
+          if [ "$VERSION_CODE" -le "$PREV_CODE" ]; then
+            echo "::error::versionCode ($VERSION_CODE) must be greater than previous published versionCode ($PREV_CODE)"
+            exit 1
+          fi
+
+      - name: Build APK
         working-directory: apps/mobile
         env:
           EXPO_PUBLIC_SUPABASE_URL: ${{ vars.EXPO_PUBLIC_SUPABASE_URL }}
@@ -56,37 +78,60 @@ jobs:
           EXPO_PUBLIC_API_URL: ${{ vars.EXPO_PUBLIC_API_URL || 'https://nuracare.pro.et' }}
           INPUT_APK_URL: ${{ github.event.inputs.apk_url }}
         run: |
-          VERSION=$(node -p "require('./app.json').expo.version")
-          VERSION_CODE=$(node -p "require('./app.json').expo.android.versionCode")
-          echo "VERSION=$VERSION" >> $GITHUB_ENV
-
           if [ -n "$INPUT_APK_URL" ]; then
-            echo "Using provided APK URL for NuraCare v$VERSION (code $VERSION_CODE)..."
             echo "APK_URL=$INPUT_APK_URL" >> $GITHUB_ENV
           else
-            echo "Building production APK for NuraCare v$VERSION (code $VERSION_CODE)..."
             BUILD_OUTPUT=$(eas build --platform android --profile production-apk --non-interactive --json)
             APK_URL=$(echo "$BUILD_OUTPUT" | jq -r '(if type == "array" then .[0] else . end) | (.artifacts.buildUrl // .artifacts.applicationArchiveUrl // empty)')
+            if [ -z "$APK_URL" ]; then
+              echo "::error::EAS build did not return an APK artifact URL"
+              exit 1
+            fi
             echo "APK_URL=$APK_URL" >> $GITHUB_ENV
           fi
 
-      - name: Download Built APK for Release Upload
+      - name: Download, Verify APK, and Generate Release Manifest
         if: env.APK_URL != ''
         run: |
-          echo "Downloading built APK from $APK_URL"
-          curl -fSL "$APK_URL" -o "NuraCare-v${VERSION}.apk"
-          cp "NuraCare-v${VERSION}.apk" nuracare.apk
+          curl -fSL "$APK_URL" -o "$APK_FILE"
+          FILE_SIZE=$(wc -c < "$APK_FILE")
+          if [ "$FILE_SIZE" -lt 1000000 ]; then
+            echo "::error::Downloaded APK is unexpectedly small ($FILE_SIZE bytes)"
+            exit 1
+          fi
+          SHA256=$(sha256sum "$APK_FILE" | awk '{print $1}')
+          TAG="v${VERSION}"
+          DOWNLOAD_URL="https://github.com/${{ github.repository }}/releases/download/${TAG}/${APK_FILE}"
 
-      - name: Publish GitHub Release Assets
+          node -e "
+            const fs = require('fs');
+            const manifest = {
+              platform: 'android',
+              channel: 'production',
+              appVersion: process.env.VERSION,
+              versionCode: Number(process.env.VERSION_CODE),
+              minVersionCode: Number(process.env.VERSION_CODE) - 1 > 0 ? Number(process.env.VERSION_CODE) - 1 : 1,
+              forceUpdate: false,
+              releaseDate: new Date().toISOString().slice(0, 10),
+              releaseNotes: 'NuraCare ' + process.env.VERSION + ' production release.',
+              apkFileName: process.env.APK_FILE,
+              downloadUrl: '$DOWNLOAD_URL',
+              sha256: '$SHA256',
+              fileSize: Number('$FILE_SIZE')
+            };
+            fs.writeFileSync('release-manifest.json', JSON.stringify(manifest, null, 2) + '\n');
+          "
+
+      - name: Publish GitHub Release & Manifest
         if: env.APK_URL != ''
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           TAG="v${VERSION}"
           if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release upload "$TAG" "NuraCare-v${VERSION}.apk" "nuracare.apk" --clobber
+            gh release upload "$TAG" "$APK_FILE" "release-manifest.json" --clobber
           else
-            gh release create "$TAG" "NuraCare-v${VERSION}.apk" "nuracare.apk" --title "NuraCare ${TAG}" --notes "Automated production APK release for NuraCare ${TAG} with Expo EAS OTA updates enabled."
+            gh release create "$TAG" "$APK_FILE" "release-manifest.json" --title "NuraCare ${TAG}" --notes "Automated production APK release for NuraCare ${TAG} (versionCode ${VERSION_CODE})."
           fi
 
       - name: Sync Metadata
