@@ -7,7 +7,7 @@
  */
 export const config = { runtime: 'edge' };
 
-const DEFAULT_REPO = 'markova-technologies/nuracare';
+const DEFAULT_REPO = 'darikab71/https-github.com-darikab71-nuracare';
 
 export default async function handler(req) {
   const repo = process.env.GITHUB_RELEASE_REPO || DEFAULT_REPO;
