@@ -56,20 +56,21 @@ export default function AdaptiveHomeScreen() {
     }
   }, [timeOfDay]);
 
-  // Derive active biometrics from local records & store
+  // Derive active biometrics strictly from real local check-ins (no synthetic fallback numbers)
   const biometrics = useMemo(() => {
     const recentCheckin = checkIns.length > 0 ? checkIns[0] : null;
+    const recoveryScore = recentCheckin?.energy ? Math.min(100, recentCheckin.energy * 10 + 15) : null;
     return {
-      recoveryScore: recentCheckin?.energy ? Math.min(100, recentCheckin.energy * 10 + 15) : 84,
-      steps: 6240,
-      hydrationLiters: 1.4,
-      sleepDuration: '7h 42m'
+      recoveryScore,
+      steps: null as number | null,
+      hydrationLiters: null as number | null,
+      sleepDuration: null as string | null,
     };
   }, [checkIns]);
 
   // Retrieve dynamically filtered and sorted sections via SDUI engine
   const activeSections = useMemo(() => {
-    return getSortedSections(timeOfDay, biometrics.recoveryScore);
+    return getSortedSections(timeOfDay, biometrics.recoveryScore ?? 75);
   }, [getSortedSections, timeOfDay, biometrics.recoveryScore, config]);
 
   const digitalUsage = useMemo(() => {
